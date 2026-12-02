@@ -30,7 +30,7 @@ jobs:
         env:
           RELEASE_TAG: ${{ github.ref_name }}
         run: node .github/scripts/verify-release-tag.mjs
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0, pinned 2026-10-17
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0, pinned 2026-12-02
         with:
           node-version: "24"
           registry-url: "https://registry.npmjs.org"
