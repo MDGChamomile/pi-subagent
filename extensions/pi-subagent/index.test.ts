@@ -285,6 +285,8 @@ describe("pi-subagent extension wiring", () => {
     } finally { await rm(file); }
   });
   test("rejects native Windows before reading settings or starting a child", async () => {
+    const file = join(agentDir, "pi-subagent.json");
+    await writeFile(file, "{malformed settings");
     let started = false;
     const harness = await startHarness({
       async runChild() { started = true; throw new Error("unexpected child"); },
@@ -299,7 +301,7 @@ describe("pi-subagent extension wiring", () => {
       assert.match(error.message, /does not support native Windows/);
       assert.match(error.message, /"phase":"preflight"/);
       return true;
-    });
+    }).finally(() => rm(file));
     assert.equal(started, false);
   });
   test("describes web mode without promising credential-isolated public-only access", async () => {
