@@ -128,8 +128,8 @@ test("rejects malformed settings without echoing input", () => {
 
 test("rejects unavailable models and unsupported thinking without fallback", () => {
   const selection = { model: "test/model", thinking: "high" as const };
-  assert.throws(() => validatePresetSelection(selection, { find: () => undefined }), /unavailable/);
-  assert.throws(() => validatePresetSelection(selection, { find: () => model("test", "model", false) }), /unsupported/);
+  assert.throws(() => validatePresetSelection(selection, { find: () => undefined }), /unavailable\. Run \/pi-subagent-settings/);
+  assert.throws(() => validatePresetSelection(selection, { find: () => model("test", "model", false) }), /unsupported\. Run \/pi-subagent-settings/);
   assert.throws(() => validatePresetSelection({ ...selection, thinking: "xhigh" }, { find: () => model("test", "model") }), /unsupported/);
   validatePresetSelection({ ...selection, thinking: "off" }, { find: () => model("test", "model", false) });
   validatePresetSelection({ ...selection, thinking: "max" }, {

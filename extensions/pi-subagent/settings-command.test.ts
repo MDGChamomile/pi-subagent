@@ -118,6 +118,8 @@ test("invalid settings are reported without overwrite or dialogs", async () => {
     await configureSubagentSettings(harness.ctx);
     assert.equal(harness.choices.length, 0);
     assert.equal(harness.notifications.at(-1)?.type, "error");
+    assert.match(harness.notifications.at(-1)?.text ?? "", /Check presets in pi-subagent\.json/);
+    assert.doesNotMatch(harness.notifications.at(-1)?.text ?? "", /\/pi-subagent-settings/);
     assert.equal(await readFile(presetSettingsPath(), "utf8"), text);
   }
 });
