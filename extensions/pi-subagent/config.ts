@@ -8,7 +8,7 @@ import {
 
 export type PresetSelection = { model: string; thinking: Thinking };
 export type PresetSelections = Record<Preset, PresetSelection>;
-const HELP = "Check presets in pi-subagent.json in the Pi agent directory; configure provider and model together, and a supported thinking level";
+const HELP = "Run /pi-subagent-settings or check presets in pi-subagent.json in the Pi agent directory; configure provider and model together, and a supported thinking level";
 const keysAllowed = (value: Record<string, unknown>, keys: readonly string[]) =>
   Object.keys(value).every((key) => keys.includes(key));
 
