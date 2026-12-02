@@ -292,7 +292,7 @@ export class ChildJsonCollector {
     addUsage(this.usage, message.usage);
     if (typeof message.stopReason === "string") this.stopReason = message.stopReason;
     this.errorMessage = typeof message.errorMessage === "string" ? message.errorMessage : undefined;
-    // Keep length-limited text as evidence; runChild marks an unrecovered length stop as partial.
+    // Keep length-limited text as evidence; selectPartialReason marks an unrecovered length stop as partial.
     const eligible = this.lastAssistantMode === "text"
       && message.stopReason !== "toolUse"
       && message.stopReason !== "error"

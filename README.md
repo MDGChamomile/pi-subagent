@@ -45,11 +45,11 @@ The child cannot write files, run Bash or tests, persist a session, or recursive
 
 Requirements:
 
-- Linux, including Ubuntu on WSL, or macOS 15 on Apple Silicon (arm64); native Windows is not supported;
+- Linux, including Ubuntu on WSL, or macOS; native Windows is not supported, and calls fail before a child starts;
 - Pi 1.0.0 or later;
 - authentication for the configured child provider and access to its model (`openai-codex` for lookup and analysis, `anthropic` for review by default).
 
-macOS validation targets the Node.js Pi installation on macOS 15/arm64. Other macOS versions and Intel Macs are not covered by CI; no live provider compatibility is implied.
+CI validates macOS only with the Node.js Pi installation on macOS 15/arm64. Other macOS versions and Intel Macs are not tested; no live provider compatibility is implied.
 
 Capability-specific requirements:
 

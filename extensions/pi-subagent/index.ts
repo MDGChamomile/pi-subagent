@@ -150,6 +150,7 @@ async function runInTempDirectory(
 export default function piSubagentExtension(
   pi: ExtensionAPI,
   runtime: ExtensionRuntime = { runChild, removeTempDirectory: rm },
+  platform: NodeJS.Platform = process.platform,
 ): void {
   registerSubagentSettingsCommand(pi);
   const gate = new ModelInvocationGate();
@@ -177,6 +178,9 @@ export default function piSubagentExtension(
     let webExtensionPath: string | undefined;
     let policy: ChildPolicy;
     try {
+      if (platform === "win32") {
+        throw new Error("pi_subagent does not support native Windows; use Linux, WSL, or macOS");
+      }
       if (params.task.includes("\0")) throw new Error("task must not contain NUL bytes");
       selection = (await loadPresetSettings())[preset];
       validatePresetSelection(selection, ctx.modelRegistry);

@@ -1,6 +1,6 @@
 # Migration
 
-## Unreleased
+## v0.10.0
 
 ### Analysis and review defaults
 
@@ -18,6 +18,18 @@ before your next review. Saved per-preset overrides take precedence.
 
 Tool-result `details` no longer include `webEnabled`, which repeated
 `capability`. Host integrations must read `capability` instead.
+
+### Platform and settings messages
+
+On native Windows, a call now fails during preflight with a message naming the
+supported platforms, before settings are read or a child starts. Native Windows
+remains unsupported; like other preflight failures, the call counts toward the
+parent call limit. An unavailable configured model or unsupported thinking
+level now also points to `/pi-subagent-settings`.
+
+Tool input schemas, limits, the result envelope and saved preset overrides are
+unchanged. Pi 1.0.0 or later and pi-web-access 0.33.0 or later remain the
+minimum supported versions.
 
 ## v0.9.0
 
