@@ -28,7 +28,10 @@ after(async () => {
 
 type Handler = (event: any, ctx: any) => any;
 
-function createExtensionHarness(runtime?: Parameters<typeof piSubagentExtension>[1]) {
+function createExtensionHarness(
+  runtime?: Parameters<typeof piSubagentExtension>[1],
+  platform?: NodeJS.Platform,
+) {
   const handlers = new Map<string, Handler[]>();
   const tools: any[] = [];
   const commands = new Map<string, any>();
@@ -69,7 +72,7 @@ function createExtensionHarness(runtime?: Parameters<typeof piSubagentExtension>
     return result;
   };
 
-  piSubagentExtension(pi as any, runtime);
+  piSubagentExtension(pi as any, runtime, platform);
   return {
     fire,
     commands,
@@ -79,8 +82,11 @@ function createExtensionHarness(runtime?: Parameters<typeof piSubagentExtension>
   };
 }
 
-async function startHarness(runtime?: Parameters<typeof piSubagentExtension>[1]) {
-  const harness = createExtensionHarness(runtime);
+async function startHarness(
+  runtime?: Parameters<typeof piSubagentExtension>[1],
+  platform?: NodeJS.Platform,
+) {
+  const harness = createExtensionHarness(runtime, platform);
   await harness.fire("session_start", { reason: "startup" });
   await harness.fire("agent_start");
   return harness;
@@ -277,6 +283,24 @@ describe("pi-subagent extension wiring", () => {
       } } }), /thinking level is unsupported/);
       assert.equal(checked, true);
     } finally { await rm(file); }
+  });
+  test("rejects native Windows before reading settings or starting a child", async () => {
+    let started = false;
+    const harness = await startHarness({
+      async runChild() { started = true; throw new Error("unexpected child"); },
+      removeTempDirectory: rm,
+    }, "win32");
+    await harness.fire("tool_call", { toolName: TOOL_NAME, toolCallId: "windows", input: {} });
+    await assert.rejects(harness.toolDefinition.execute("windows", {
+      task: "lookup", scope: ["."], capability: "local", preset: "lookup-standard",
+    }, undefined, undefined, { cwd: process.cwd(), modelRegistry: {
+      find() { throw new Error("settings must not be checked"); },
+    } }), (error: Error) => {
+      assert.match(error.message, /does not support native Windows/);
+      assert.match(error.message, /"phase":"preflight"/);
+      return true;
+    });
+    assert.equal(started, false);
   });
   test("describes web mode without promising credential-isolated public-only access", async () => {
     const harness = await startHarness();
