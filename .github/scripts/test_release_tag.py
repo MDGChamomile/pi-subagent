@@ -1,34 +1,32 @@
-"""Exercise the publish workflow's actual inline version gate without publishing."""
+"""Exercise the publish workflow's release-tag gate without publishing."""
 import json
 import os
 from pathlib import Path
-import re
 import subprocess
 import tempfile
-import textwrap
 import unittest
 
 ROOT = Path(__file__).resolve().parents[2]
+GATE = ROOT / ".github/scripts/verify-release-tag.mjs"
 WORKFLOW = ROOT / ".github/workflows/npm-publish.yml"
 
 
 class ReleaseTagTests(unittest.TestCase):
     def run_gate(self, version, tag):
-        workflow = WORKFLOW.read_text()
-        match = re.search(r"node <<'NODE'\n(.*?)\n\s+NODE", workflow, re.S)
-        self.assertIsNotNone(match)
-        script = textwrap.dedent(match.group(1))
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             manifest = root / "packaging/pi-subagent/manifest.json"
             manifest.parent.mkdir(parents=True)
             manifest.write_text(json.dumps({"version": version}))
             result = subprocess.run(
-                ["node", "-"], input=script, text=True, capture_output=True,
+                ["node", str(GATE)], text=True, capture_output=True,
                 cwd=root, env={**os.environ, "RELEASE_TAG": tag},
                 timeout=10,
             )
             return result
+
+    def test_publish_workflow_runs_this_gate(self):
+        self.assertIn("run: node .github/scripts/verify-release-tag.mjs", WORKFLOW.read_text())
 
     def test_matching_stable_tag_passes(self):
         result = self.run_gate("0.4.1", "v0.4.1")

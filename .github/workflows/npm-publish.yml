@@ -25,18 +25,7 @@ jobs:
       - name: Verify package release tag
         env:
           RELEASE_TAG: ${{ github.ref_name }}
-        run: |
-          node <<'NODE'
-          const { readFileSync } = require("node:fs");
-          const manifest = JSON.parse(readFileSync("packaging/pi-subagent/manifest.json", "utf8"));
-          if (!/^\d+\.\d+\.\d+$/.test(manifest.version)) {
-            throw new Error(`npm releases require a stable semver version, got ${manifest.version}`);
-          }
-          const expectedTag = `v${manifest.version}`;
-          if (process.env.RELEASE_TAG !== expectedTag) {
-            throw new Error(`Release tag ${process.env.RELEASE_TAG} does not match package version ${expectedTag}`);
-          }
-          NODE
+        run: node .github/scripts/verify-release-tag.mjs
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0, pinned 2026-10-17
         with:
           node-version: "24"
