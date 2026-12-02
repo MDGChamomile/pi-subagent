@@ -1,5 +1,36 @@
 # Migration
 
+## v0.10.0
+
+### Analysis and review defaults
+
+`analysis-standard` now uses `openai-codex/gpt-6.2-sol` with medium thinking.
+If Pi's model list is missing GPT-6.2 Sol, refresh it with `pi update --models`.
+
+`review-standard` now uses `anthropic/claude-opus-5-5` with high thinking.
+By default, review tasks and their evidence, including local file content read
+during review, are sent to Anthropic. Authenticate with Anthropic through Pi
+to use this default. To keep reviews on the previous provider, select
+`openai-codex/gpt-6.1-sol` and high thinking in `/pi-subagent-settings`
+before your next review. Saved per-preset overrides take precedence.
+
+### Tool-result metadata
+
+Tool-result `details` no longer include `webEnabled`, which repeated
+`capability`. Host integrations must read `capability` instead.
+
+### Platform and settings messages
+
+On native Windows, a call now fails during preflight with a message naming the
+supported platforms, before settings are read or a child starts. Native Windows
+remains unsupported; like other preflight failures, the call counts toward the
+parent call limit. An unavailable configured model or unsupported thinking
+level now also points to `/pi-subagent-settings`.
+
+Tool input schemas, limits, the result envelope and saved preset overrides are
+unchanged. Pi 1.0.0 or later and pi-web-access 0.33.0 or later remain the
+minimum supported versions.
+
 ## v0.9.0
 
 ### Call limits and result metadata

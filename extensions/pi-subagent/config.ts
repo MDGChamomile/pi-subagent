@@ -1,6 +1,5 @@
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
-import { homedir } from "node:os";
 import { getAgentDir } from "@earendil-works/pi-coding-agent";
 import { getSupportedThinkingLevels, type Api, type Model } from "@earendil-works/pi-ai";
 import {
@@ -10,6 +9,7 @@ import {
 export type PresetSelection = { model: string; thinking: Thinking };
 export type PresetSelections = Record<Preset, PresetSelection>;
 const HELP = "Check presets in pi-subagent.json in the Pi agent directory; configure provider and model together, and a supported thinking level";
+const SELECTION_HELP = "Run /pi-subagent-settings to choose an accessible model and a supported thinking level, or check presets in pi-subagent.json in the Pi agent directory";
 const keysAllowed = (value: Record<string, unknown>, keys: readonly string[]) =>
   Object.keys(value).every((key) => keys.includes(key));
 
@@ -54,11 +54,8 @@ export type PresetSettings = {
 export type SettingsSnapshot = { path: string; text: string | null; settings: PresetSettings; selections: PresetSelections };
 
 // Only the user's agent directory is consulted, never project files or tool arguments.
-export function presetSettingsPath(agentDir = getAgentDir()): string {
-  // Preserve explicit directory injection, including its historical tilde support.
-  if (agentDir === "~") agentDir = homedir();
-  else if (agentDir.startsWith("~/")) agentDir = join(homedir(), agentDir.slice(2));
-  return join(agentDir, "pi-subagent.json");
+export function presetSettingsPath(): string {
+  return join(getAgentDir(), "pi-subagent.json");
 }
 
 export async function readPresetSettingsSnapshot(path = presetSettingsPath()): Promise<SettingsSnapshot> {
@@ -76,8 +73,8 @@ export async function readPresetSettingsSnapshot(path = presetSettingsPath()): P
   return { path, text, settings: value as PresetSettings, selections: parsePresetSettings(value) };
 }
 
-export async function loadPresetSettings(agentDir = getAgentDir()): Promise<PresetSelections> {
-  return (await readPresetSettingsSnapshot(presetSettingsPath(agentDir))).selections;
+export async function loadPresetSettings(): Promise<PresetSelections> {
+  return (await readPresetSettingsSnapshot()).selections;
 }
 
 export function validatePresetSelection(
@@ -86,8 +83,8 @@ export function validatePresetSelection(
 ): void {
   const { provider, id } = splitModelRef(selection.model);
   const model = registry.find(provider, id);
-  if (!model) throw new Error(`Configured subagent model is unavailable. ${HELP}`);
+  if (!model) throw new Error(`Configured subagent model is unavailable. ${SELECTION_HELP}`);
   if (!getSupportedThinkingLevels(model).includes(selection.thinking)) {
-    throw new Error(`Configured subagent thinking level is unsupported. ${HELP}`);
+    throw new Error(`Configured subagent thinking level is unsupported. ${SELECTION_HELP}`);
   }
 }

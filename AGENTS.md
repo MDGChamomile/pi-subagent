@@ -17,7 +17,7 @@ Pi Subagent delegates bounded, read-only investigations to ephemeral child Pi pr
 - `extensions/pi-subagent/`: TypeScript runtime, regression tests, and live smoke scripts. Read the [extension guide](extensions/pi-subagent/README.md) when changing runtime contracts and the [runtime module map](extensions/pi-subagent/DEVELOPMENT.md#runtime-module-map) for which modules run in the parent or child.
 - `skills/pi-subagent/`: delegation guidance; keep it consistent with enforced runtime capabilities.
 - `packaging/pi-subagent/`: maintained assembly and validation code. Do not hand-edit generated `dist/`. Read [package maintenance](packaging/pi-subagent/DEVELOPMENT.md) for packaging or release work.
-- `.github/scripts/`: skill validation plus Python tests for it and for the publish workflow's release-tag gate.
+- `.github/scripts/`: skill validation, the publish workflow's release-tag gate, and Python tests for both.
 
 ## Workflow and verification
 

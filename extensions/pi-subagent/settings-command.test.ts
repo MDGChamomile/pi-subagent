@@ -118,6 +118,8 @@ test("invalid settings are reported without overwrite or dialogs", async () => {
     await configureSubagentSettings(harness.ctx);
     assert.equal(harness.choices.length, 0);
     assert.equal(harness.notifications.at(-1)?.type, "error");
+    assert.match(harness.notifications.at(-1)?.text ?? "", /Check presets in pi-subagent\.json/);
+    assert.doesNotMatch(harness.notifications.at(-1)?.text ?? "", /\/pi-subagent-settings/);
     assert.equal(await readFile(presetSettingsPath(), "utf8"), text);
   }
 });
@@ -219,19 +221,17 @@ test("save refuses symlink targets and directories and cleans its lock", async (
 
 test("new agent directories are created only on save; other defaults stay implicit", async () => {
   const dir = await directory();
-  const path = presetSettingsPath(join(dir, "new-agent"));
+  const path = join(dir, "new-agent", "pi-subagent.json");
   const snapshot = await readPresetSettingsSnapshot(path);
   savePresetSettings(snapshot, "lookup-standard", override);
   assert.deepEqual(JSON.parse(await readFile(path, "utf8")), { presets: { "lookup-standard": override } });
 });
 
-test("getAgentDir controls default paths and explicit tilde injection stays supported", async () => {
+test("getAgentDir controls the settings path", async () => {
   const dir = await directory();
   assert.equal(presetSettingsPath(), join(dir, "pi-subagent.json"));
   process.env.PI_CODING_AGENT_DIR = "~/custom-agent";
   assert.equal(presetSettingsPath(), join(homedir(), "custom-agent", "pi-subagent.json"));
   delete process.env.PI_CODING_AGENT_DIR;
   assert.equal(presetSettingsPath(), join(homedir(), ".pi", "agent", "pi-subagent.json"));
-  assert.equal(presetSettingsPath("~"), join(homedir(), "pi-subagent.json"));
-  assert.equal(presetSettingsPath("~/explicit"), join(homedir(), "explicit", "pi-subagent.json"));
 });

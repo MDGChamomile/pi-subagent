@@ -1,8 +1,9 @@
 import assert from "node:assert/strict";
-import { mkdtemp, readFile, rm } from "node:fs/promises";
+import { mkdtemp, readFile, realpath, rm, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
+import { pathToFileURL } from "node:url";
 import observeRuntime from "./scripts/observe-runtime.ts";
 import { setEnv } from "./test-support.ts";
 
@@ -10,16 +11,16 @@ const TARGET = "https://fixture.invalid/expected";
 const PRIVATE = "synthetic-private-content";
 
 async function harness(actor: "child" | "parent", run: (emit: (name: string, event: any, ctx?: any) => void,
-  rows: () => Promise<any[]>) => Promise<void>) {
+  rows: () => Promise<any[]>, root: string) => Promise<void>) {
   const root = await mkdtemp(join(tmpdir(), "pi-subagent-observer-test-"));
+  const fixture = join(root, "fixture.txt");
+  await writeFile(fixture, PRIVATE);
   const trace = join(root, "trace.jsonl");
   const restoreEnv = setEnv({
-    PI_SUBAGENT_EVAL_TRACE_FILE: trace,
-    PI_SUBAGENT_EVAL_FETCH_URL: TARGET,
+    PI_SUBAGENT_SMOKE_TRACE_FILE: trace,
+    PI_SUBAGENT_SMOKE_FETCH_URL: TARGET,
+    PI_SUBAGENT_SMOKE_READ_PATH: await realpath(fixture),
     PI_SUBAGENT_POLICY_FILE: actor === "child" ? "synthetic-policy" : undefined,
-    // Tests set expectations explicitly; ambient values must not leak in.
-    PI_SUBAGENT_EVAL_EXPECT_MODEL: undefined,
-    PI_SUBAGENT_EVAL_EXPECT_THINKING: undefined,
   });
   try {
     const handlers = new Map<string, (event: any, ctx?: any) => void>();
@@ -27,7 +28,7 @@ async function harness(actor: "child" | "parent", run: (emit: (name: string, eve
     await run((name, event, ctx) => handlers.get(name)?.(event, ctx), async () => {
       try { return (await readFile(trace, "utf8")).trim().split("\n").map((line) => JSON.parse(line)); }
       catch (error) { if ((error as NodeJS.ErrnoException).code === "ENOENT") return []; throw error; }
-    });
+    }, root);
   } finally {
     restoreEnv();
     await rm(root, { recursive: true, force: true });
@@ -44,18 +45,73 @@ function fetch(emit: (name: string, event: any) => void, id: string, args: any, 
   emit("tool_execution_end", { toolCallId: id, toolName: "fetch_content", result: value, isError });
 }
 
+test("local observer correlates canonical target reads and records only booleans", async () => {
+  await harness("child", async (emit, rows, root) => {
+    const fixture = join(root, "fixture.txt");
+    await symlink(fixture, join(root, "alias.txt"));
+    await writeFile(join(root, "other.txt"), PRIVATE);
+    for (const [id, path] of [["relative", "fixture.txt"], ["absolute", fixture], ["alias", "alias.txt"],
+      ["mention", "@fixture.txt"], ["file-url", pathToFileURL(fixture).href],
+      ["other", "other.txt"], ["missing", "missing.txt"], ["malformed", 42]] as const) {
+      emit("tool_execution_start", { toolCallId: id, toolName: "read", args: { path } }, { cwd: root });
+    }
+    assert.deepEqual(await rows(), []);
+    for (const id of ["other", "relative", "absolute", "alias", "mention", "file-url", "missing", "malformed", "relative", "unstarted"]) {
+      emit("tool_execution_end", { toolCallId: id, toolName: "read", isError: false,
+        result: { content: [{ type: "text", text: PRIVATE }] } });
+    }
+    assert.deepEqual(await rows(), [false, true, true, true, true, true, false, false].map((targetMatch) => ({
+      actor: "child", kind: "local_read", targetMatch, success: true,
+    })));
+    assert.equal(JSON.stringify(await rows()).includes(PRIVATE), false);
+    assert.equal(JSON.stringify(await rows()).includes(root), false);
+    assert.equal(JSON.stringify(await rows()).includes("fixture.txt"), false);
+  });
+});
+
+test("local observer rejects failed or empty reads and ignores parent reads and other tools", async () => {
+  for (const actor of ["child", "parent"] as const) {
+    await harness(actor, async (emit, rows, root) => {
+      for (const [id, toolName, isError, content] of [
+        ["failed", "read", true, [{ type: "text", text: PRIVATE }]],
+        ["empty", "read", false, [{ type: "text", text: " " }]],
+        ["missing", "read", false, undefined],
+        ["other", "grep", false, [{ type: "text", text: PRIVATE }]],
+      ] as const) {
+        emit("tool_execution_start", { toolCallId: id, toolName, args: { path: "fixture.txt" } }, { cwd: root });
+        emit("tool_execution_end", { toolCallId: id, toolName, isError, result: { content } });
+      }
+      assert.deepEqual(await rows(), actor === "parent" ? [] : Array.from({ length: 3 }, () => ({
+        actor: "child", kind: "local_read", targetMatch: true, success: false,
+      })));
+    });
+  }
+});
+
 test("provider observer records mismatches without claiming to block transmission", async () => {
   await harness("child", async (emit, rows) => {
-    // Inherited PI_SUBAGENT_EVAL_EXPECT_* values must not turn this observation
-    // hook into a purported transmission blocker; the observer ignores them.
-    process.env.PI_SUBAGENT_EVAL_EXPECT_MODEL = "offline/expected";
-    process.env.PI_SUBAGENT_EVAL_EXPECT_THINKING = "high";
     assert.doesNotThrow(() => emit("before_provider_request", {
       payload: { model: "wire-other", reasoning: { effort: "low" }, privateInput: PRIVATE },
     }, { model: { provider: "offline", id: "expected" }, thinkingLevel: "high" }));
     assert.deepEqual(await rows(), [{ actor: "child", kind: "request", model: "offline/expected",
       thinking: "high", wireModel: "wire-other", wireThinking: "low" }]);
     assert.equal(JSON.stringify(await rows()).includes(PRIVATE), false);
+  });
+});
+
+test("Opus observer checks the active effort even when the top-level effort stays high", async () => {
+  await harness("child", async (emit, rows) => {
+    const model = { provider: "anthropic", id: "claude-opus-5-5", api: "anthropic-messages" };
+    const ctx = { model, thinkingLevel: "high" };
+    for (const effort of ["high", "low", undefined]) {
+      const messages = [{ role: "user", content: PRIVATE },
+        ...(effort ? [{ role: "system", content: [], output_config: { effort } }] : [])];
+      emit("before_provider_request", { payload: { model: model.id, thinking: { type: "adaptive" },
+        output_config: { effort: "high" }, messages } }, ctx);
+    }
+    const recorded = await rows();
+    assert.deepEqual(recorded.map((row) => row.wireThinking), ["high", "low", undefined]);
+    assert.equal(JSON.stringify(recorded).includes(PRIVATE), false);
   });
 });
 
