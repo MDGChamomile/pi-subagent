@@ -22,6 +22,10 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1, pinned 2026-10-07
         with:
           fetch-depth: 0
+      - name: Verify package release ancestry
+        run: |
+          git fetch origin main
+          git merge-base --is-ancestor "$GITHUB_SHA" origin/main
       - name: Verify package release tag
         env:
           RELEASE_TAG: ${{ github.ref_name }}
@@ -34,10 +38,6 @@ jobs:
           cache-dependency-path: extensions/pi-subagent/package-lock.json
       - name: Use an OIDC-capable npm CLI
         run: npm install --global npm@11.15.0
-      - name: Verify package release ancestry
-        run: |
-          git fetch origin main
-          git merge-base --is-ancestor "$GITHUB_SHA" origin/main
       - name: Install native search test dependency
         run: sudo apt-get update && sudo apt-get install -y --no-install-recommends ripgrep
       - name: Install locked development dependencies

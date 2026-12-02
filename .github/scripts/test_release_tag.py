@@ -25,8 +25,13 @@ class ReleaseTagTests(unittest.TestCase):
             )
             return result
 
-    def test_publish_workflow_runs_this_gate(self):
-        self.assertIn("run: node .github/scripts/verify-release-tag.mjs", WORKFLOW.read_text())
+    def test_publish_workflow_checks_ancestry_before_running_this_gate(self):
+        workflow = WORKFLOW.read_text()
+        gate = workflow.find("run: node .github/scripts/verify-release-tag.mjs")
+        ancestry = workflow.find('git merge-base --is-ancestor "$GITHUB_SHA" origin/main')
+        self.assertGreater(gate, 0)
+        self.assertGreater(ancestry, 0)
+        self.assertLess(ancestry, gate)
 
     def test_matching_stable_tag_passes(self):
         result = self.run_gate("0.4.1", "v0.4.1")
