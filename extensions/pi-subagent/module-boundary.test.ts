@@ -67,8 +67,8 @@ test("the import graph follows side effects and re-exports but not erased types 
 test("the package ships exactly the modules the parent and child load", () => {
   const loaded = new Set([...closure(PARENT_ENTRY), ...closure(CHILD_ENTRY)]);
   const packaged = packageFiles
-    .map(([source]) => source)
-    .filter((source) => source.startsWith("extensions/pi-subagent/") && source.endsWith(".ts"))
-    .map((source) => source.slice("extensions/pi-subagent/".length));
+    .map(([, destination]) => destination)
+    .filter((destination) => destination.startsWith("extensions/pi-subagent/") && destination.endsWith(".ts"))
+    .map((destination) => destination.slice("extensions/pi-subagent/".length));
   assert.deepEqual([...loaded].sort(), packaged.sort());
 });

@@ -6,7 +6,7 @@ import { join } from "node:path";
 import { stripVTControlCharacters } from "node:util";
 import piSubagentExtension from "./index.ts";
 import { visibleWidth } from "@earendil-works/pi-tui";
-import { MAX_FINAL_BYTES, TOOL_NAME } from "./shared.ts";
+import { MAX_FINAL_BYTES, SUBAGENT_PRESETS, TOOL_NAME } from "./shared.ts";
 import { MAX_SUBAGENT_CALLS } from "./invocation-gate.ts";
 import { formatChildOutput } from "./envelope.ts";
 import { boundedParentError } from "./diagnostics.ts";
@@ -14,11 +14,6 @@ import { ChildRunError, type ChildResult } from "./child-result.ts";
 import { emptyUsage } from "./child-stream.ts";
 
 const SOURCE_PATH = "/test/pi-subagent/index.ts";
-const CONTENT_FREE_DETAILS = new Set([
-  "capability", "preset", "model", "thinking", "scopeRoots", "status", "partialReason",
-  "toolCallsAttempted", "toolCallsExecuted", "deniedCalls", "hardLimitReached", "durationMs",
-  "exitCode", "stopReason", "outputTruncated", "contextTokens", "usage",
-]);
 let agentDir: string;
 const previousAgentDir = process.env.PI_CODING_AGENT_DIR;
 before(async () => {
@@ -283,8 +278,12 @@ describe("pi-subagent extension wiring", () => {
       }, undefined, undefined, { cwd, modelRegistry: {
         find: () => ({ provider: "test", id: "test", api: "openai-completions", reasoning: true }),
       } });
-      for (const key of Object.keys(result.details)) assert.ok(CONTENT_FREE_DETAILS.has(key), `unreviewed details field: ${key}`);
-      assert.doesNotMatch(JSON.stringify(result.details), new RegExp(sentinel));
+      assert.deepEqual(result.details, {
+        capability: "local", preset: "lookup-standard", ...SUBAGENT_PRESETS["lookup-standard"],
+        scopeRoots: 1, status: "complete", partialReason: undefined, toolCallsAttempted: 1,
+        toolCallsExecuted: 1, deniedCalls: 0, hardLimitReached: false, durationMs: 1, exitCode: 0,
+        stopReason: undefined, outputTruncated: false, contextTokens: 20, usage: emptyUsage(),
+      });
     } finally { await rm(cwd, { recursive: true, force: true }); }
   });
   test("registers settings as a user command, not a model tool", () => {
