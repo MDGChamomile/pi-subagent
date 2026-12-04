@@ -1,5 +1,14 @@
 #!/usr/bin/env python3
-"""Opt-in local/web live smoke checks for pi-subagent."""
+"""Opt-in local/web live smoke checks for pi-subagent.
+
+These checks send real model and web requests, consume provider usage, and
+require authorization. They need the Node.js Pi installation and a dedicated
+PI_CODING_AGENT_DIR without pi-subagent.json, authenticated for every preset
+under test; run `pi update --models` there if a default model is missing.
+For --capability web, pass the entry file named by `pi.extensions` in a
+separately installed and reviewed pi-web-access package (for a directory
+entry, its index.ts, else index.js).
+"""
 
 from __future__ import annotations
 
@@ -249,7 +258,7 @@ def positive_timeout(value: str) -> int:
 
 
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
-    parser = argparse.ArgumentParser(description=__doc__)
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--main-model", default=f"{os.getenv('PI_PROVIDER', '')}/{os.getenv('PI_MODEL', '')}".strip("/"))
     parser.add_argument("--main-thinking", default=os.getenv("PI_REASONING_LEVEL", "high"))
     parser.add_argument("--capability", choices=("local", "web"), default="local")

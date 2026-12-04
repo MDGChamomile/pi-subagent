@@ -40,9 +40,9 @@ test("the package README rebases relative images and documents only", () => {
 });
 
 test("the extension guide rebases assets and development links and keeps bundled links local", () => {
-  const links = '[Development](DEVELOPMENT.md)\n[Verification](DEVELOPMENT.md#verification)\n![Demo](assets/pi-subagent-automatic.gif)\n[![Architecture](assets/pi-subagent-architecture.png)](assets/pi-subagent-architecture.png)\n[Skill](../../skills/pi-subagent/README.md)\n[Here](#presets)\n[Remote](https://example.com/image.png)';
+  const links = '[Development](../../CONTRIBUTING.md)\n[Verification](../../CONTRIBUTING.md#source-and-checks)\n![Demo](assets/pi-subagent-automatic.gif)\n[![Architecture](assets/pi-subagent-architecture.png)](assets/pi-subagent-architecture.png)\n[Skill](../../skills/pi-subagent/README.md)\n[Here](#presets)\n[Remote](https://example.com/image.png)';
   assert.equal(renderExtensionReadme(links, futureVersion),
-    `[Development](${futureBlob}/extensions/pi-subagent/DEVELOPMENT.md)\n[Verification](${futureBlob}/extensions/pi-subagent/DEVELOPMENT.md#verification)\n![Demo](${futureAssets}pi-subagent-automatic.gif)\n[![Architecture](${futureAssets}pi-subagent-architecture.png)](${futureAssets}pi-subagent-architecture.png)\n[Skill](../../skills/pi-subagent/README.md)\n[Here](#presets)\n[Remote](https://example.com/image.png)`);
+    `[Development](${futureBlob}/CONTRIBUTING.md)\n[Verification](${futureBlob}/CONTRIBUTING.md#source-and-checks)\n![Demo](${futureAssets}pi-subagent-automatic.gif)\n[![Architecture](${futureAssets}pi-subagent-architecture.png)](${futureAssets}pi-subagent-architecture.png)\n[Skill](../../skills/pi-subagent/README.md)\n[Here](#presets)\n[Remote](https://example.com/image.png)`);
 });
 
 test("rendering is idempotent", () => {
