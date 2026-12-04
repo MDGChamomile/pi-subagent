@@ -1,11 +1,11 @@
 # Contributing
 
-Keep changes focused and consistent with the [canonical harness principles](https://github.com/MDGChamomile/MDGChamomile/blob/main/PRINCIPLE.md), linked from this repository's [PRINCIPLE.md](PRINCIPLE.md). Maintain the principles in the canonical repository, not here. For offline work, use the local boundaries in [AGENTS.md](AGENTS.md): keep procedures lean without weakening scope, privacy, authorization, or lifecycle safeguards. Explain the problem, observable benefit, and affected runtime or packaging contract.
+Keep changes focused and consistent with the [canonical harness principles](https://github.com/MDGChamomile/MDGChamomile/blob/main/PRINCIPLE.md). For offline work, use the local boundaries in [AGENTS.md](AGENTS.md): keep procedures lean without weakening scope, privacy, authorization, or lifecycle safeguards. Explain the problem, observable benefit, and affected runtime or packaging contract.
 
 ## Pull requests
 
-Task pull requests target `updates`, not the default branch `main`. If a PR
-accidentally targets `main`, change its base to `updates` and review the resulting
+Task pull requests target `updates`; the `pr-base` check permits `main` only for
+PRs from this repository's `updates` branch. If a task PR targets `main`, change its base to `updates` and review the resulting
 diff and checks again. Use **Summary / Verification / Risk** in the description:
 explain the change, checks actually run and their limitations, and affected
 contracts or rollback considerations. Follow [Source and checks](#source-and-checks)
@@ -95,24 +95,20 @@ ancestor of `updates`.
 
 The validation workflow runs on pull requests and on pushes to `main`, `updates`, or any tag. Open a PR to validate a task branch on GitHub.
 
-Edit `extensions/pi-subagent/`, `skills/pi-subagent/`, or the maintained files in `packaging/pi-subagent/`, not generated `packaging/pi-subagent/dist/`.
+Edit `extensions/pi-subagent/`, `skills/pi-subagent/`, or the maintained files in `packaging/pi-subagent/`; `packaging/pi-subagent/dist/` is generated.
 
 From the repository root, with Node.js 22.22+, Python 3.10+, and `rg`:
 
 ```bash
 npm --prefix extensions/pi-subagent ci --include=dev --ignore-scripts
-npm --prefix extensions/pi-subagent run typecheck
-npm --prefix extensions/pi-subagent test
-npm --prefix extensions/pi-subagent run package:check
-python3 -B -m unittest discover -s .github/scripts -p 'test_*.py' -v
-python3 -B .github/scripts/validate_skills.py
+npm --prefix extensions/pi-subagent run check
 ```
 
-The `subagent-macos` validation job runs the runtime and package checks on macOS 15/arm64, using a symlinked `TMPDIR` to exercise macOS-style path aliases. macOS support changes require a successful `subagent-macos` result before merge and on the merged commit. No live provider requests are made. Other macOS versions, Intel Macs, and non-Node Pi launchers are not covered by this job.
+`check` runs typechecking, the runtime and package tests, and the repository validators. It makes no model requests; dependency installation accesses npm. Add regression tests for runtime changes.
 
-The development lockfile and CI pin the declared minimum Pi version; the weekly canary tests current upstream Pi packages separately. An independent `latest-web` canary job installs `pi-web-access@latest` only in its disposable test environment and checks its registered Pi request schemas against the guard's allowlist and representative original/normalized inputs. It never invokes the tools or starts a model session. Regular validation tests the checker with synthetic schemas and breaking-change controls; it does not install the web dependency.
+macOS support changes require a successful `subagent-macos` result before merge and on the merged commit. That job covers only macOS 15/arm64 with the Node.js Pi installation.
 
-To reproduce the web schema canary in a disposable checkout:
+The weekly canary tests current upstream Pi packages. Its separate web-schema job checks `pi-web-access@latest` against the guard's allowlist in a disposable environment without invoking the web tools or starting a model session. This job detects representative schema incompatibilities, not live provider compatibility, SSRF behavior, or custom web configurations. Scheduled canaries run from the default branch, so changes merged only to `updates` take effect after a release; an authorized `workflow_dispatch` can test a task branch earlier. To reproduce the web schema canary in a disposable checkout:
 
 ```bash
 npm --prefix extensions/pi-subagent ci --ignore-scripts
@@ -120,14 +116,8 @@ npm --prefix extensions/pi-subagent install --no-save --package-lock=false --ign
 npm --prefix extensions/pi-subagent run test:web-schema
 ```
 
-Package installation accesses npm. Schema discovery runs in a bounded child with a temporary HOME/config directory, no inherited credentials, and network/subprocess tripwires; this is not an OS sandbox for untrusted dependencies. The check detects missing tools/keys and representative type, required-field, enum, and limit incompatibilities, not every possible request or semantic change. It does not establish live provider compatibility, SSRF behavior, or compatibility with custom web configurations. Scheduled canaries use the default branch, so changes merged only to `updates` take effect on the schedule after a release to `main`; an authorized `workflow_dispatch` can test a task branch earlier.
+Live smoke and evaluation commands consume provider usage, can disclose inputs, and require separate authorization; see `python3 -B extensions/pi-subagent/scripts/live_smoke.py --help`. Keep superseded evaluation material in repository history and link it by commit; the repository lint checks same-repository GitHub file and tree links in Markdown for pinned references. Historical results describe earlier code; do not rewrite them to imply they validate current code.
 
-`npm test` preloads `scripts/pi-sdk-test-loader.mjs` to select Pi's bundled SDK when available. When running a TypeScript test directly from `extensions/pi-subagent`, keep that preload, for example `node --import ./scripts/pi-sdk-test-loader.mjs --experimental-strip-types --test child-retry.test.ts`. The provider/selection fixtures receive the same preload from their spawning tests; package discovery chooses its SDK independently. Dependency installation can access registries. The checks do not call models. Package validation rebuilds ignored `dist/`, verifies the exact npm file set and packaged documentation links, and runs isolated offline resource discovery plus negative controls.
-
-For documentation changes, review relative links and commands; for runtime changes, add regression coverage and run all three runtime/package checks. The skill validator covers metadata and relative links in `SKILL.md`, the maintained root documents (`README.md`, `AGENTS.md`, `MIGRATION.md`, `CONTRIBUTING.md`, `PRINCIPLE.md`), `packaging/pi-subagent/DEVELOPMENT.md`, and other Markdown under `extensions/` and `skills/` (excluding installed `node_modules`); it does not check semantic compatibility.
-
-Keep superseded evaluation material in repository history and link it by commit instead of retaining it in the current tree. Historical protocols and hashes describe earlier code; do not rewrite them to imply validation of current code. Live smoke/evaluation commands consume provider usage, can disclose inputs, and require separate authorization. The web smoke uses a checked-in parent helper and requires an explicit `--web-extension` path to a separately installed, reviewed `pi-web-access` entry file. See the source-only [evaluation and verification guide](extensions/pi-subagent/DEVELOPMENT.md).
-
-Repository changes do not authorize copying, linking, or installing into an active Pi environment. Never commit credentials, private session content, generated dependencies, or local machine configuration.
+Repository changes do not authorize copying, linking, or installing into an active Pi environment. Never commit credentials, private session content, generated dependencies, or local machine configuration; the repository lint also rejects home-directory paths, private keys, and common token formats.
 
 See [package maintenance](packaging/pi-subagent/DEVELOPMENT.md) for release procedures. Passing local checks does not publish or authorize a release. Contributions are licensed under [MIT](LICENSE).

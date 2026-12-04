@@ -186,6 +186,6 @@ Pi's JSON `message_update` records are delta-only, but block-end updates carry t
 
 Offline transport tests use synthetic credentials and responses for the Codex SSE path. The opt-in live smoke checks outgoing requests for the default Codex and Anthropic presets.
 
-See the [development verification guide](DEVELOPMENT.md#verification) for source-checkout commands, prerequisites, and coverage limits. Live checks require separate authorization for provider usage and input disclosure. Installing the npm package does not require running evaluation scripts or installing development test dependencies.
+Source-checkout checks are described in [CONTRIBUTING.md](../../CONTRIBUTING.md#source-and-checks), and `python3 -B extensions/pi-subagent/scripts/live_smoke.py --help` shows live smoke setup when run from the repository root. Live checks require separate authorization for provider usage and input disclosure. Installing the npm package does not require running evaluation scripts or installing development test dependencies.
 
-Historical pilots are limited calibration results, not evidence of universal quality or speed improvements. See the [development evaluation guide](DEVELOPMENT.md#evaluation) for the frozen historical evidence and earlier evaluation scripts.
+Historical pilots are limited calibration results, not evidence of universal quality or speed improvements. Earlier evaluation scripts and pilot reports are linked from the [last development guide that listed them](https://github.com/MDGChamomile/pi-subagent/blob/f3644f0feaf8f10396099981d296a4416a25bfc2/extensions/pi-subagent/DEVELOPMENT.md#evaluation).
