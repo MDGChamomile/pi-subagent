@@ -4,7 +4,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from validate_skills import has_required_frontmatter, resource_documents, validate_relative_links, validate_skills
+from validate_skills import has_required_frontmatter, validate_relative_links, validate_skills
 
 
 class SkillValidationTests(unittest.TestCase):
@@ -65,9 +65,9 @@ class SkillValidationTests(unittest.TestCase):
                 '[remote](https://example.test/reference)\n'
             )
             skill.write_text(text, encoding='utf-8')
-            self.assertEqual(validate_skills(root), [])
+            self.assertEqual(validate_skills([skill]), [])
             skill.write_text(text + '[missing](missing.md)\n', encoding='utf-8')
-            self.assertEqual(validate_skills(root), [f'broken link: {skill} -> missing.md'])
+            self.assertEqual(validate_skills([skill]), [f'broken relative link in {skill}'])
 
     def test_checks_relative_links_in_root_documents(self):
         with tempfile.TemporaryDirectory() as temp:
@@ -88,27 +88,8 @@ class SkillValidationTests(unittest.TestCase):
             document.write_text('[missing](missing.md)\n', encoding='utf-8')
             self.assertEqual(
                 validate_relative_links([document]),
-                [f'broken link: {document} -> missing.md'],
+                [f'broken relative link in {document}'],
             )
-
-    def test_resource_documents_skip_skill_files_and_installed_dependencies(self):
-        with tempfile.TemporaryDirectory() as temp:
-            root = Path(temp)
-            for relative in (
-                'skills/synthetic/SKILL.md',
-                'skills/synthetic/README.md',
-                'skills/synthetic/references/guide.md',
-                'extensions/synthetic/README.md',
-                'extensions/synthetic/node_modules/dependency/README.md',
-            ):
-                path = root / relative
-                path.parent.mkdir(parents=True, exist_ok=True)
-                path.write_text('# Synthetic\n', encoding='utf-8')
-            self.assertEqual(resource_documents(root), [
-                root / 'extensions/synthetic/README.md',
-                root / 'skills/synthetic/README.md',
-                root / 'skills/synthetic/references/guide.md',
-            ])
 
 
 if __name__ == '__main__':
