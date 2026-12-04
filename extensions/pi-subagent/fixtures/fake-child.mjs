@@ -215,6 +215,14 @@ if (scenario.startsWith("observations-")) {
     emitText("private-answer", "stop");
   } else if (scenario === "process-error-private-tool") {
     emit({ role: "toolResult", toolName: `private-tool-name-${"한".repeat(1_000)}`, content: [{ type: "text", text: "private-tool-error" }], usage, isError: true });
+  } else if (scenario.startsWith("process-error-tool-path-")) {
+    const toolName = scenario.slice("process-error-tool-path-".length);
+    const args = { path: "/scope/private-path-sentinel", pattern: "private-pattern-sentinel" };
+    const result = { content: [{ type: "text", text: "ENOENT: /scope/private-path-sentinel" }], details: args };
+    emit({ role: "assistant", content: [{ type: "toolCall", id: "call-1", name: toolName, arguments: args }], usage, stopReason: "toolUse" });
+    process.stdout.write(`${JSON.stringify({ type: "tool_execution_start", toolCallId: "call-1", toolName, args })}\n`);
+    process.stdout.write(`${JSON.stringify({ type: "tool_execution_end", toolCallId: "call-1", toolName, result, isError: true })}\n`);
+    emit({ role: "toolResult", toolCallId: "call-1", toolName, ...result, usage, isError: true });
   } else if (scenario === "process-error-tool-error") {
     emit({ role: "toolResult", toolName: "read", content: [{ type: "text", text: "private-tool-error" }], usage, isError: true });
   } else {

@@ -14,6 +14,11 @@ import { ChildRunError, type ChildResult } from "./child-result.ts";
 import { emptyUsage } from "./child-stream.ts";
 
 const SOURCE_PATH = "/test/pi-subagent/index.ts";
+const CONTENT_FREE_DETAILS = new Set([
+  "capability", "preset", "model", "thinking", "scopeRoots", "status", "partialReason",
+  "toolCallsAttempted", "toolCallsExecuted", "deniedCalls", "hardLimitReached", "durationMs",
+  "exitCode", "stopReason", "outputTruncated", "contextTokens", "usage",
+]);
 let agentDir: string;
 const previousAgentDir = process.env.PI_CODING_AGENT_DIR;
 before(async () => {
@@ -258,6 +263,30 @@ describe("pi-subagent cleanup usage", () => {
 });
 
 describe("pi-subagent extension wiring", () => {
+  test("tool-result details carry only content-free metadata", async () => {
+    const sentinel = "private-sentinel";
+    const cwd = await mkdtemp(join(tmpdir(), `${sentinel}-cwd-`));
+    const harness = await startHarness({
+      async runChild() {
+        return {
+          output: formatChildOutput(`${sentinel} answer`).text, outputTruncated: false,
+          status: "complete", durationMs: 1, contextTokens: 20, exitCode: 0, usage: emptyUsage(),
+          budget: { version: 1, toolCallsAttempted: 1, toolCallsExecuted: 1, deniedCalls: 0, hardLimitReached: false },
+        };
+      },
+      removeTempDirectory: rm,
+    });
+    await harness.fire("tool_call", { toolName: TOOL_NAME, toolCallId: "details", input: {} });
+    try {
+      const result = await harness.toolDefinition.execute("details", {
+        task: `${sentinel} task`, scope: ["."], capability: "local", preset: "lookup-standard",
+      }, undefined, undefined, { cwd, modelRegistry: {
+        find: () => ({ provider: "test", id: "test", api: "openai-completions", reasoning: true }),
+      } });
+      for (const key of Object.keys(result.details)) assert.ok(CONTENT_FREE_DETAILS.has(key), `unreviewed details field: ${key}`);
+      assert.doesNotMatch(JSON.stringify(result.details), new RegExp(sentinel));
+    } finally { await rm(cwd, { recursive: true, force: true }); }
+  });
   test("registers settings as a user command, not a model tool", () => {
     const harness = createExtensionHarness();
     assert.deepEqual([...harness.commands.keys()], ["pi-subagent-settings"]);
