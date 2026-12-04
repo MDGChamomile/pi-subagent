@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Check skill frontmatter and maintained Markdown relative links.
+"""Check skill frontmatter and relative links in tracked Markdown.
 
 This is a lightweight repository check, not a general YAML schema validator.
 """
@@ -8,6 +8,8 @@ from __future__ import annotations
 
 import re
 from pathlib import Path
+
+from repo_lint import worktree_files
 
 
 def has_required_frontmatter(text: str) -> bool:
@@ -74,22 +76,11 @@ def validate_skills(root: Path) -> list[str]:
     return failures + validate_relative_links(skills)
 
 
-def resource_documents(root: Path) -> list[Path]:
-    """Markdown under root other than SKILL.md, which validate_skills checks."""
-    return sorted(
-        path for path in root.rglob("*.md")
-        if path.name != "SKILL.md" and "node_modules" not in path.parts
-    )
-
-
 if __name__ == "__main__":
     root = Path(".")
     failures = validate_skills(root / "skills")
     failures += validate_relative_links(
-        [root / name for name in (
-            "README.md", "AGENTS.md", "MIGRATION.md", "CONTRIBUTING.md", "PRINCIPLE.md",
-            "packaging/pi-subagent/DEVELOPMENT.md",
-        )] + resource_documents(root / "extensions") + resource_documents(root / "skills")
+        [path for path in worktree_files(root) if path.suffix == ".md" and path.name != "SKILL.md"]
     )
     if failures:
         raise SystemExit("\n".join(failures))

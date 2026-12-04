@@ -1,0 +1,92 @@
+#!/usr/bin/env python3
+"""Repository lints that replace prose rules with executable checks."""
+
+from __future__ import annotations
+
+import json
+import re
+import subprocess
+from pathlib import Path
+
+REPOSITORY = "MDGChamomile/pi-subagent"
+EXTENSION = "extensions/pi-subagent"
+
+_SELF_LINK = re.compile(
+    rf"https://(?:github\.com/{REPOSITORY}/(?:blob|tree)|raw\.githubusercontent\.com/{REPOSITORY})/([^/\s)]+)/"
+)
+_PINNED_REF = re.compile(r"[0-9a-f]{40}|v\d+\.\d+\.\d+")
+_PRIVATE_PATTERNS = {
+    "home directory path": re.compile(r"/(?:home|Users)/[A-Za-z][\w.-]*/"),
+    "private key": re.compile(r"-----BEGIN [A-Z ]*PRIVATE KEY-----"),
+    "access token": re.compile(r"\b(?:sk-ant-[\w-]{20,}|sk-[A-Za-z\d]{32,}|gh[pousr]_[A-Za-z\d]{30,}|npm_[A-Za-z\d]{30,})"),
+}
+_BINARY_SUFFIXES = {".png", ".gif", ".jpg", ".jpeg", ".webp", ".ico"}
+
+
+def worktree_files(root: Path) -> list[Path]:
+    output = subprocess.run(
+        ["git", "ls-files", "--cached", "--others", "--exclude-standard", "-z"],
+        cwd=root, check=True, capture_output=True, text=True,
+    ).stdout
+    paths = (root / name for name in output.split("\0") if name)
+    return [path for path in paths if not path.is_symlink() and path.is_file()]
+
+
+def unpinned_self_links(text: str) -> list[str]:
+    """Links into this repository must name a commit or release, not a moving branch."""
+    return [match.group(0) for match in _SELF_LINK.finditer(text) if not _PINNED_REF.fullmatch(match.group(1))]
+
+
+def private_data(text: str) -> list[str]:
+    return [label for label, pattern in _PRIVATE_PATTERNS.items() if pattern.search(text)]
+
+
+def fenced_commands(markdown: str) -> list[str]:
+    commands, fenced, pending = [], False, ""
+    for line in markdown.splitlines():
+        if line.lstrip().startswith("```"):
+            fenced, pending = not fenced, ""
+            continue
+        if not fenced:
+            continue
+        pending += line.strip()
+        if pending.endswith("\\"):
+            pending = pending[:-1] + " "
+            continue
+        commands.append(pending)
+        pending = ""
+    return commands
+
+
+def broken_commands(commands: list[str], root: Path, npm_scripts: set[str]) -> list[str]:
+    """Report documented npm scripts and repository scripts that do not exist."""
+    failures = []
+    for command in commands:
+        script = re.match(rf"npm --prefix {EXTENSION} run (\S+)", command)
+        if script and script.group(1) not in npm_scripts:
+            failures.append(f"unknown npm script: {command}")
+        for path in re.findall(r"^(?:python3|node)(?:\s+-\S+)*\s+([\w./-]+\.(?:py|mjs|js|ts))\b", command):
+            if not (root / path).is_file():
+                failures.append(f"missing script: {command}")
+    return failures
+
+
+def lint(root: Path) -> list[str]:
+    npm_scripts = set(json.loads((root / EXTENSION / "package.json").read_text(encoding="utf-8"))["scripts"])
+    failures = []
+    for path in worktree_files(root):
+        if path.suffix in _BINARY_SUFFIXES:
+            continue
+        text = path.read_text(encoding="utf-8")
+        relative = path.relative_to(root)
+        failures += [f"{relative}: possible {label}" for label in private_data(text)]
+        if path.suffix == ".md":
+            failures += [f"{relative}: unpinned link {link}" for link in unpinned_self_links(text)]
+            failures += [f"{relative}: {failure}" for failure in broken_commands(fenced_commands(text), root, npm_scripts)]
+    return failures
+
+
+if __name__ == "__main__":
+    problems = lint(Path("."))
+    if problems:
+        raise SystemExit("\n".join(problems))
