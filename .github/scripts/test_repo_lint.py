@@ -18,9 +18,13 @@ class RepositoryLintTests(unittest.TestCase):
             repo = Path(temp)
             subprocess.run(["git", "init", "-q", temp], check=True)
             (repo / "before.md").touch()
-            subprocess.run(["git", "add", "before.md"], cwd=repo, check=True)
+            (repo / "dir").mkdir()
+            (repo / "dir/tracked.md").touch()
+            subprocess.run(["git", "add", "before.md", "dir"], cwd=repo, check=True)
+            (repo / "dir").rename(repo / "ignored")
+            (repo / "dir").symlink_to(repo / "ignored", target_is_directory=True)
             (repo / "before.md").rename(repo / "after.md")
-            (repo / ".gitignore").write_text("ignored.md\n", encoding="utf-8")
+            (repo / ".gitignore").write_text("ignored.md\nignored/\n", encoding="utf-8")
             (repo / "ignored.md").touch()
             (repo / "link.md").symlink_to(repo / "ignored.md")
             self.assertEqual(set(worktree_files(repo)), {repo / "after.md", repo / ".gitignore"})
@@ -32,6 +36,8 @@ class RepositoryLintTests(unittest.TestCase):
             "https://raw.githubusercontent.com/MDGChamomile/pi-subagent/v1.2.3/a.png "
             "https://github.com/MDGChamomile/other/blob/main/a.md"
         ), [])
+        self.assertEqual(unpinned_self_links("[release](https://github.com/MDGChamomile/pi-subagent/tree/v1.2.3)"), [])
+        self.assertTrue(unpinned_self_links("[branch](https://github.com/MDGChamomile/pi-subagent/tree/updates)"))
         for ref in ("main", "updates", "3cf3ece", "v1.2"):
             with self.subTest(ref=ref):
                 self.assertEqual(len(unpinned_self_links(
@@ -52,14 +58,37 @@ class RepositoryLintTests(unittest.TestCase):
             "npm --prefix extensions/pi-subagent run check\n"
             "npm --prefix extensions/pi-subagent run missing\n"
             "python3 -B .github/scripts/repo_lint.py \\\n  --flag\n"
-            "python3 -B scripts/absent.py\n"
+            "python3 -B scripts/absent.py --private synthetic-secret-marker\n"
             "```\n"
         )
         self.assertEqual(len(commands), 4)
         self.assertEqual(broken_commands(commands, ROOT, {"check"}), [
-            "unknown npm script: npm --prefix extensions/pi-subagent run missing",
-            "missing script: python3 -B scripts/absent.py",
+            "line 4: unknown npm script",
+            "line 7: missing script",
         ])
+
+    def test_binary_artifact_does_not_hide_markdown_findings(self):
+        with tempfile.TemporaryDirectory() as temp:
+            repo = Path(temp)
+            subprocess.run(["git", "init", "-q", temp], check=True)
+            package = repo / "extensions/pi-subagent/package.json"
+            package.parent.mkdir(parents=True)
+            package.write_text('{"scripts": {}}', encoding="utf-8")
+            (repo / "package.tgz").write_bytes(b"\x1f\x8b\xff")
+            (repo / "README.md").write_text("```bash\nnode missing.js private-marker\n```", encoding="utf-8")
+            self.assertEqual(lint(repo), ["README.md: line 2: missing script"])
+
+    def test_retargeting_rechecks_the_same_task_head(self):
+        workflow = (ROOT / ".github/workflows/validation.yml").read_text(encoding="utf-8")
+        events = re.search(r"^  pull_request:\n    types: \[([^\]]+)\]", workflow, re.M)
+        self.assertIsNotNone(events)
+        self.assertTrue({"opened", "reopened", "synchronize", "edited"} <= set(events[1].split(", ")))
+        job = workflow.split("  pr-base:\n", 1)[1].split("\n  skills:", 1)[0]
+        shell = job.split("        run: |\n", 1)[1]
+        for base, expected in (("main", 1), ("updates", 0)):
+            result = subprocess.run(["bash", "-c", shell], capture_output=True,
+                                    env={"BASE": base, "HEAD": "task/fixed", "SAME_REPOSITORY": "true"})
+            self.assertEqual(result.returncode, expected)
 
     def test_check_script_runs_every_validation_workflow_check(self):
         scripts = json.loads((ROOT / "extensions/pi-subagent/package.json").read_text(encoding="utf-8"))["scripts"]

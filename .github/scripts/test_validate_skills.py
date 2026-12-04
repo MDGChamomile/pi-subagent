@@ -65,9 +65,9 @@ class SkillValidationTests(unittest.TestCase):
                 '[remote](https://example.test/reference)\n'
             )
             skill.write_text(text, encoding='utf-8')
-            self.assertEqual(validate_skills(root), [])
+            self.assertEqual(validate_skills([skill]), [])
             skill.write_text(text + '[missing](missing.md)\n', encoding='utf-8')
-            self.assertEqual(validate_skills(root), [f'broken link: {skill} -> missing.md'])
+            self.assertEqual(validate_skills([skill]), [f'broken relative link in {skill}'])
 
     def test_checks_relative_links_in_root_documents(self):
         with tempfile.TemporaryDirectory() as temp:
@@ -88,7 +88,7 @@ class SkillValidationTests(unittest.TestCase):
             document.write_text('[missing](missing.md)\n', encoding='utf-8')
             self.assertEqual(
                 validate_relative_links([document]),
-                [f'broken link: {document} -> missing.md'],
+                [f'broken relative link in {document}'],
             )
 
 
