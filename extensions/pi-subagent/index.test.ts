@@ -6,7 +6,7 @@ import { join } from "node:path";
 import { stripVTControlCharacters } from "node:util";
 import piSubagentExtension from "./index.ts";
 import { visibleWidth } from "@earendil-works/pi-tui";
-import { MAX_FINAL_BYTES, TOOL_NAME } from "./shared.ts";
+import { MAX_FINAL_BYTES, SUBAGENT_PRESETS, TOOL_NAME } from "./shared.ts";
 import { MAX_SUBAGENT_CALLS } from "./invocation-gate.ts";
 import { formatChildOutput } from "./envelope.ts";
 import { boundedParentError } from "./diagnostics.ts";
@@ -258,6 +258,34 @@ describe("pi-subagent cleanup usage", () => {
 });
 
 describe("pi-subagent extension wiring", () => {
+  test("tool-result details carry only content-free metadata", async () => {
+    const sentinel = "private-sentinel";
+    const cwd = await mkdtemp(join(tmpdir(), `${sentinel}-cwd-`));
+    const harness = await startHarness({
+      async runChild() {
+        return {
+          output: formatChildOutput(`${sentinel} answer`).text, outputTruncated: false,
+          status: "complete", durationMs: 1, contextTokens: 20, exitCode: 0, usage: emptyUsage(),
+          budget: { version: 1, toolCallsAttempted: 1, toolCallsExecuted: 1, deniedCalls: 0, hardLimitReached: false },
+        };
+      },
+      removeTempDirectory: rm,
+    });
+    await harness.fire("tool_call", { toolName: TOOL_NAME, toolCallId: "details", input: {} });
+    try {
+      const result = await harness.toolDefinition.execute("details", {
+        task: `${sentinel} task`, scope: ["."], capability: "local", preset: "lookup-standard",
+      }, undefined, undefined, { cwd, modelRegistry: {
+        find: () => ({ provider: "test", id: "test", api: "openai-completions", reasoning: true }),
+      } });
+      assert.deepEqual(result.details, {
+        capability: "local", preset: "lookup-standard", ...SUBAGENT_PRESETS["lookup-standard"],
+        scopeRoots: 1, status: "complete", partialReason: undefined, toolCallsAttempted: 1,
+        toolCallsExecuted: 1, deniedCalls: 0, hardLimitReached: false, durationMs: 1, exitCode: 0,
+        stopReason: undefined, outputTruncated: false, contextTokens: 20, usage: emptyUsage(),
+      });
+    } finally { await rm(cwd, { recursive: true, force: true }); }
+  });
   test("registers settings as a user command, not a model tool", () => {
     const harness = createExtensionHarness();
     assert.deepEqual([...harness.commands.keys()], ["pi-subagent-settings"]);
