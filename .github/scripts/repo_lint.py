@@ -12,7 +12,7 @@ REPOSITORY = "MDGChamomile/pi-subagent"
 EXTENSION = "extensions/pi-subagent"
 
 _SELF_LINK = re.compile(
-    rf"https://(?:github\.com/{REPOSITORY}/(?:blob|tree)|raw\.githubusercontent\.com/{REPOSITORY})/([^/\s)#?]+)(?=[/\s)#?]|$)"
+    rf"https://(?:github\.com/{REPOSITORY}/(?:blob|tree)|raw\.githubusercontent\.com/{REPOSITORY})/([^/\s>)#?]+)"
 )
 _PINNED_REF = re.compile(r"[0-9a-f]{40}|v\d+\.\d+\.\d+")
 _PRIVATE_PATTERNS = {
@@ -89,12 +89,15 @@ def lint(root: Path) -> list[str]:
         if path.suffix in _BINARY_SUFFIXES:
             continue
         relative = path.relative_to(root)
-        try:
-            text = path.read_text(encoding="utf-8")
-        except UnicodeDecodeError:
-            if path.suffix == ".md":
+        raw = path.read_bytes()
+        if path.suffix == ".md":
+            try:
+                text = raw.decode("utf-8")
+            except UnicodeDecodeError:
                 failures.append(f"{relative}: expected UTF-8 Markdown")
-            continue
+                continue
+        else:
+            text = raw.decode("utf-8", errors="replace")
         failures += [f"{relative}: possible {label}" for label in private_data(text)]
         if path.suffix == ".md":
             if unpinned_self_links(text):

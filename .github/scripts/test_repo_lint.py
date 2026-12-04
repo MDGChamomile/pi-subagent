@@ -38,6 +38,8 @@ class RepositoryLintTests(unittest.TestCase):
         ), [])
         self.assertEqual(unpinned_self_links("[release](https://github.com/MDGChamomile/pi-subagent/tree/v1.2.3)"), [])
         self.assertTrue(unpinned_self_links("[branch](https://github.com/MDGChamomile/pi-subagent/tree/updates)"))
+        self.assertEqual(unpinned_self_links("<https://github.com/MDGChamomile/pi-subagent/tree/v1.2.3>"), [])
+        self.assertTrue(unpinned_self_links("<https://github.com/MDGChamomile/pi-subagent/tree/main>"))
         for ref in ("main", "updates", "3cf3ece", "v1.2"):
             with self.subTest(ref=ref):
                 self.assertEqual(len(unpinned_self_links(
@@ -76,7 +78,8 @@ class RepositoryLintTests(unittest.TestCase):
             package.write_text('{"scripts": {}}', encoding="utf-8")
             (repo / "package.tgz").write_bytes(b"\x1f\x8b\xff")
             (repo / "README.md").write_text("```bash\nnode missing.js private-marker\n```", encoding="utf-8")
-            self.assertEqual(lint(repo), ["README.md: line 2: missing script"])
+            (repo / "legacy.txt").write_bytes(b"\x93" + b"-----BEGIN " + b"PRIVATE KEY-----")
+            self.assertEqual(sorted(lint(repo)), ["README.md: line 2: missing script", "legacy.txt: possible private key"])
 
     def test_retargeting_rechecks_the_same_task_head(self):
         workflow = (ROOT / ".github/workflows/validation.yml").read_text(encoding="utf-8")
