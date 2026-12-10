@@ -10,6 +10,7 @@ import {
   BUDGET_TELEMETRY_ENV,
   CHILD_GUARD_EXIT_CODES,
   errorMessage,
+  isCapability,
   isRecord,
   LIFETIME_TOOL_CALL_LIMIT,
   MAX_SCOPE_ROOTS,
@@ -41,7 +42,7 @@ function loadPolicy(): { policy: ChildPolicy; policyPath: string } {
     parsed.version !== 1 ||
     typeof parsed.cwd !== "string" ||
     !Array.isArray(parsed.roots) ||
-    (parsed.capability !== "local" && parsed.capability !== "web")
+    !isCapability(parsed.capability)
   ) {
     throw new Error("child policy is malformed");
   }

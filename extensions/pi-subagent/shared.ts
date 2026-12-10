@@ -53,7 +53,11 @@ export const SUBAGENT_PRESETS = {
 export type Preset = keyof typeof SUBAGENT_PRESETS;
 export const PRESET_NAMES = Object.keys(SUBAGENT_PRESETS) as Preset[];
 
-export type Capability = "local" | "web";
+export const CAPABILITIES = ["local", "web"] as const;
+export type Capability = (typeof CAPABILITIES)[number];
+export function isCapability(value: unknown): value is Capability {
+  return CAPABILITIES.includes(value as Capability);
+}
 export type ResultStatus = "complete" | "partial";
 export type PartialReason = "tool_budget" | "time_limit" | "model_length";
 export type ScopeRoot = { path: string; kind: "file" | "directory" };
