@@ -179,6 +179,37 @@ function trackBudgetWrites(t: TestContext) {
   return { writes, failNext() { failNext = true; }, restore() { t.mock.restoreAll(); syncBuiltinESMExports(); } };
 }
 
+test("rejects a policy with an unknown capability before publishing readiness", async () => {
+  const root = await realpath(await mkdtemp(join(tmpdir(), "pi-subagent-guard-test-")));
+  const files = runtimeFilesIn(root);
+  await writeFile(files.policy, JSON.stringify({ version: 1, cwd: root, capability: "remote", roots: [] }), { mode: 0o600 });
+  const restoreEnv = setEnv({
+    [POLICY_ENV]: files.policy,
+    [READY_ENV]: files.ready,
+    [BUDGET_TELEMETRY_ENV]: files.budgetTelemetry,
+  });
+  const handlers = new Map<string, Handler[]>();
+  let activeTools: string[] | undefined;
+  try {
+    childGuard({
+      on(name: string, handler: Handler) { handlers.set(name, [...(handlers.get(name) ?? []), handler]); },
+      setActiveTools(names: string[]) { activeTools = names; },
+    } as any, () => undefined);
+    for (const handler of handlers.get("session_start") ?? []) await handler({}, {});
+    assert.deepEqual(activeTools, []);
+    await assert.rejects(() => readFile(files.ready, "utf8"), /ENOENT/);
+    let blocked: any;
+    for (const handler of handlers.get("tool_call") ?? []) {
+      blocked = await handler({ toolName: "read", toolCallId: "call", input: { path: "." } }, {});
+    }
+    assert.equal(blocked?.block, true);
+    assert.match(blocked.reason, /child policy is malformed/);
+  } finally {
+    restoreEnv();
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
 describe("pi-subagent child guard", () => {
   test("skips unchanged telemetry snapshots", async (t) => {
     const tracked = trackBudgetWrites(t);

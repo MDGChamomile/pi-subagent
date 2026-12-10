@@ -6,6 +6,7 @@ import { StringEnum, type Usage } from "@earendil-works/pi-ai";
 import { Text, TruncatedText, truncateToWidth } from "@earendil-works/pi-tui";
 import { Type, type Static } from "typebox";
 import {
+  CAPABILITIES,
   MAX_SCOPE_PATH_LENGTH,
   MAX_SCOPE_ROOTS,
   PRESET_NAMES,
@@ -33,7 +34,7 @@ import { registerSubagentSettingsCommand } from "./settings-command.ts";
 const PresetSchema = StringEnum(PRESET_NAMES, {
   description: "Child model preset: lookup-standard for fact-finding, analysis-standard for synthesis, or review-standard for adversarial review",
 });
-const CapabilitySchema = StringEnum(["local", "web"] as const, {
+const CapabilitySchema = StringEnum(CAPABILITIES, {
   description: "local=files only, web=web research tools only (not a credential-isolated sandbox); use separate calls if both investigations are delegated",
 });
 const Parameters = Type.Object({

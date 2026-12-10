@@ -1,6 +1,7 @@
 import { join } from "node:path";
 
 export const TOOL_NAME = "pi_subagent";
+export const SETTINGS_COMMAND = "pi-subagent-settings";
 export const ALLOWED_FILE_TOOLS = ["read", "grep", "find", "ls"] as const;
 export const ALLOWED_WEB_TOOLS = ["web_search", "source_check", "fetch_content", "get_search_content"] as const;
 export type WebTool = (typeof ALLOWED_WEB_TOOLS)[number];
@@ -53,7 +54,11 @@ export const SUBAGENT_PRESETS = {
 export type Preset = keyof typeof SUBAGENT_PRESETS;
 export const PRESET_NAMES = Object.keys(SUBAGENT_PRESETS) as Preset[];
 
-export type Capability = "local" | "web";
+export const CAPABILITIES = ["local", "web"] as const;
+export type Capability = (typeof CAPABILITIES)[number];
+export function isCapability(value: unknown): value is Capability {
+  return CAPABILITIES.includes(value as Capability);
+}
 export type ResultStatus = "complete" | "partial";
 export type PartialReason = "tool_budget" | "time_limit" | "model_length";
 export type ScopeRoot = { path: string; kind: "file" | "directory" };

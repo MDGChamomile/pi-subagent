@@ -7,7 +7,7 @@ import {
   isValidProviderModel, parsePresetSettings, readPresetSettingsSnapshot, validatePresetSelection,
   type PresetSettings, type SettingsSnapshot,
 } from "./config.ts";
-import { modelRef, PRESET_NAMES, splitModelRef, THINKING_LEVELS, type Preset, type Thinking } from "./shared.ts";
+import { modelRef, PRESET_NAMES, SETTINGS_COMMAND, splitModelRef, THINKING_LEVELS, type Preset, type Thinking } from "./shared.ts";
 import { pickSetting, type PickerOptions } from "./settings-picker.ts";
 
 // A short synchronous transaction serializes commands across Pi processes. Never
@@ -37,7 +37,7 @@ export function savePresetSettings(snapshot: SettingsSnapshot, preset: Preset, o
         throw new Error("Subagent settings must be a readable regular file, not a symlink or directory.");
       }
     }
-    if (current !== snapshot.text) throw new Error("Subagent settings changed while the dialog was open. Reopen /pi-subagent-settings.");
+    if (current !== snapshot.text) throw new Error(`Subagent settings changed while the dialog was open. Reopen /${SETTINGS_COMMAND}.`);
   };
   try {
     checkUnchanged();
@@ -56,7 +56,7 @@ export function savePresetSettings(snapshot: SettingsSnapshot, preset: Preset, o
 
 export async function configureSubagentSettings(ctx: ExtensionCommandContext): Promise<void> {
   if (!ctx.hasUI || ctx.mode !== "tui") {
-    ctx.ui.notify("/pi-subagent-settings requires TUI mode; edit pi-subagent.json instead.", "warning");
+    ctx.ui.notify(`/${SETTINGS_COMMAND} requires TUI mode; edit pi-subagent.json instead.`, "warning");
     return;
   }
   try {
@@ -145,7 +145,7 @@ export async function configureSubagentSettings(ctx: ExtensionCommandContext): P
 }
 
 export function registerSubagentSettingsCommand(pi: ExtensionAPI): void {
-  pi.registerCommand("pi-subagent-settings", {
+  pi.registerCommand(SETTINGS_COMMAND, {
     description: "Configure persistent per-preset subagent model and thinking defaults",
     handler: async (_args, ctx) => configureSubagentSettings(ctx),
   });
