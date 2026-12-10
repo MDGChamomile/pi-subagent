@@ -156,6 +156,8 @@ The web extension loads before the guard, making the guard the final `tool_call`
 - fetches allow at most five readable HTTP(S) URLs under the web extension's SSRF policy; omitted modes are explicitly set to `readable`, regardless of the web extension's default mode (its allowed-mode restrictions still apply);
 - caller-selected providers or proxies, local files, browser-cookie authentication, answer/model/media modes, embedded URL credentials, and forced GitHub clones are rejected.
 
+Browser-cookie protection is limited to tool inputs and environment variables. The allowlist rejects requests for cookie authentication, and children do not inherit `PI_ALLOW_BROWSER_COOKIES` or `FEYNMAN_ALLOW_BROWSER_COOKIES`. Children read the same Pi agent directory as the parent, however, so if `allowBrowserCookies` is enabled in pi-web-access's `web-search.json`, its Gemini Web paths for searches and some fetches can still use your browser cookies in a child. Leave that setting off if delegated web research must not use your browser sessions.
+
 An input rejected by argument validation blocks only that call, allowing the child to correct it. Every corrected call is validated independently. Lifetime budget exhaustion instead starts finalization, as described in [Result and lifecycle](#result-and-lifecycle).
 
 ### Trust model and data flow
