@@ -126,6 +126,7 @@ export function buildChildInvocation(
     "PI_PROVIDER",
     "PI_MODEL",
     "PI_REASONING_LEVEL",
+    // pi-web-access accepts either name as an opt-in to browser-cookie access.
     "PI_ALLOW_BROWSER_COOKIES",
     "FEYNMAN_ALLOW_BROWSER_COOKIES",
   ]) {
