@@ -1,6 +1,7 @@
 import { join } from "node:path";
 
 export const TOOL_NAME = "pi_subagent";
+export const SETTINGS_COMMAND = "pi-subagent-settings";
 export const ALLOWED_FILE_TOOLS = ["read", "grep", "find", "ls"] as const;
 export const ALLOWED_WEB_TOOLS = ["web_search", "source_check", "fetch_content", "get_search_content"] as const;
 export type WebTool = (typeof ALLOWED_WEB_TOOLS)[number];
