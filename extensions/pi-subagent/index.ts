@@ -174,8 +174,9 @@ export default function piSubagentExtension(
         { phase: "preflight" },
       ));
     }
-    const capability = params.capability;
-    const preset = params.preset;
+    // Newer Pi versions build StringEnum on their own schema type, which typebox's Static reads as unknown.
+    const capability = params.capability as Capability;
+    const preset = params.preset as Preset;
     let selection: PresetSelection;
     let webExtensionPath: string | undefined;
     let policy: ChildPolicy;
