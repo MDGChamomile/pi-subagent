@@ -116,10 +116,7 @@ function isFinalAnswer(message: AssistantMessage): boolean {
   const hasText = content.some((part) => part.type === "text" && part.text.trim().length > 0);
   return hasText
     && !hasToolCall
-    && message.stopReason !== "error"
-    && message.stopReason !== "aborted"
-    && message.stopReason !== "toolUse"
-    && message.stopReason !== "length";
+    && message.stopReason === "stop";
 }
 
 /** Asks the model for a tool-free final answer, at most once per child. */

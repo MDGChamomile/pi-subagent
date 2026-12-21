@@ -475,4 +475,28 @@ describe("child JSON stream collector", () => {
     assert.equal(result.stopReason, "error");
     assert.equal(result.errorMessage, "provider failed");
   });
+
+  test("each assistant message replaces the stop reason, and only Pi's own values are kept", () => {
+    const cases: Array<[unknown[], string | undefined, string]> = [
+      [["length", undefined], undefined, ""],
+      [["error", undefined], undefined, ""],
+      [["stop", "pending"], "pending", ""],
+      [["deferred", "stop"], "stop", "answer 1"],
+      [["error", "toolUse", "stop"], "stop", "answer 2"],
+      [["private-sentinel"], undefined, ""],
+      [[{ private: "sentinel" }], undefined, ""],
+    ];
+    for (const [stopReasons, expected, finalOutput] of cases) {
+      const collector = new ChildJsonCollector();
+      for (const [index, stopReason] of stopReasons.entries()) {
+        collector.push(`${assistantEvent(`answer ${index}`, { stopReason })}\n`);
+      }
+      collector.finish();
+      const snapshot = collector.snapshot();
+      assert.equal(snapshot.stopReason, expected, JSON.stringify(stopReasons));
+      assert.equal(snapshot.finalOutput, finalOutput, JSON.stringify(stopReasons));
+      assert.equal(snapshot.finalOutputReceivedAt === undefined, finalOutput === "");
+      assert.doesNotMatch(JSON.stringify(snapshot), /sentinel/);
+    }
+  });
 });

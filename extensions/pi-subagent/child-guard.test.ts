@@ -759,7 +759,8 @@ describe("pi-subagent child guard", () => {
 // One table of assistant endings, two consumers with different jobs. The guard asks for
 // one tool-disabled finalization when an ending is not a usable final answer; the
 // collector keeps length-limited text as partial evidence (README "Result and lifecycle").
-// Both leave error and aborted endings to Pi's retry handling.
+// Both leave error and aborted endings to Pi's retry handling, and neither treats an
+// unfinished, missing, or unknown stop reason as an answer.
 describe("assistant ending classification: guard finalization vs collector evidence", () => {
   const toolCall = { type: "toolCall", id: "ending-call", name: "read", arguments: { path: "allowed/inside.txt" } };
   const contents = {
@@ -769,12 +770,16 @@ describe("assistant ending classification: guard finalization vs collector evide
     empty: [{ type: "text", text: "  " }],
   };
   // [content, stopReason, guard requests finalization, collector keeps the text]
-  const endings: Array<[keyof typeof contents, string, boolean, boolean]> = [
+  const endings: Array<[keyof typeof contents, string | undefined, boolean, boolean]> = [
     ["text", "stop", false, true],
     ["text", "length", true, true],
     ["text", "toolUse", true, false],
     ["text", "error", false, false],
     ["text", "aborted", false, false],
+    ["text", "pending", true, false],
+    ["text", "deferred", true, false],
+    ["text", undefined, true, false],
+    ["text", "constructor", true, false],
     ["tool", "stop", true, false],
     ["tool", "length", true, false],
     ["tool", "toolUse", true, false],
