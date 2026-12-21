@@ -174,8 +174,8 @@ export default function piSubagentExtension(
         { phase: "preflight" },
       ));
     }
-    const capability = params.capability as Capability;
-    const preset = params.preset as Preset;
+    const capability = params.capability;
+    const preset = params.preset;
     let selection: PresetSelection;
     let webExtensionPath: string | undefined;
     let policy: ChildPolicy;

@@ -12,7 +12,7 @@ type WebRule = {
   pinned?: Record<string, unknown>;
 };
 
-function validatePublicHttpUrl(raw: string): string | undefined {
+function validateHttpUrl(raw: string): string | undefined {
   try {
     const url = new URL(raw);
     if (url.protocol !== "http:" && url.protocol !== "https:") {
@@ -75,7 +75,7 @@ function validateFetchContent(input: Record<string, unknown>): string | undefine
   if (urls.length === 0) return "fetch_content requires at least one HTTP(S) URL";
   if (urls.length > MAX_FETCH_URLS_PER_CALL) return `fetch_content permits at most ${MAX_FETCH_URLS_PER_CALL} URLs`;
   for (const url of urls) {
-    const violation = validatePublicHttpUrl(url);
+    const violation = validateHttpUrl(url);
     if (violation) return violation;
   }
   return undefined;
