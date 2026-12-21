@@ -1,5 +1,28 @@
 # Migration
 
+## v0.10.1
+
+### Unfinished child answers
+
+The runtime now accepts a child's text as the final answer only if Pi reports
+that it stopped normally or at the output limit. Text that ended with any other,
+missing or unknown stop reason was previously returned as a complete answer. The
+child now gets the existing single follow-up to finish, and the call fails if
+there is still no final answer. Tool-result `details` and failure diagnostics
+omit a stop reason that Pi does not define.
+
+### Browser-cookie guidance
+
+The extension guide now states that browser-cookie protection covers only tool
+inputs and environment variables. If `allowBrowserCookies` is enabled in
+pi-web-access's `web-search.json`, children can still use browser cookies; leave
+it off if delegated web research must not use your browser sessions. Runtime
+behavior is unchanged.
+
+No migration action is required. Tool input schemas, presets, limits, the result
+envelope and saved preset overrides are unchanged. Pi 1.0.0 or later and
+pi-web-access 0.33.0 or later remain the minimum supported versions.
+
 ## v0.10.0
 
 ### Analysis and review defaults
