@@ -20,6 +20,7 @@ export const LIFETIME_TOOL_CALL_LIMIT = { local: 48, web: 40 } as const;
 export const MIN_WEB_EXTENSION_VERSION = "0.33.0";
 export const MAX_SCOPE_ROOTS = 8;
 export const MAX_SCOPE_PATH_LENGTH = 4096;
+export const MAX_TASK_LENGTH = 12_000;
 export const MAX_FINAL_BYTES = 12 * 1024;
 export const MAX_PARENT_ERROR_BYTES = 4 * 1024;
 // Pi's native read can emit 4.5 MiB of base64 image data in one toolResult.
