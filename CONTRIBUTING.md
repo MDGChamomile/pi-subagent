@@ -116,7 +116,7 @@ npm --prefix extensions/pi-subagent install --no-save --package-lock=false --ign
 npm --prefix extensions/pi-subagent run test:web-schema
 ```
 
-Live smoke and evaluation commands consume provider usage, can disclose inputs, and require separate authorization; see `python3 -B extensions/pi-subagent/scripts/live_smoke.py --help`. Keep superseded evaluation material in repository history and link it by commit; the repository lint checks same-repository GitHub file and tree links in Markdown for pinned references. Historical results describe earlier code; do not rewrite them to imply they validate current code.
+Live smoke commands consume provider usage, can disclose inputs, and require separate authorization; see `python3 -B extensions/pi-subagent/scripts/live_smoke.py --help`. Keep superseded evaluation material in repository history and link it by commit; the repository lint checks same-repository GitHub file and tree links in Markdown for pinned references. Historical results describe earlier code; do not rewrite them to imply they validate current code.
 
 Repository changes do not authorize copying, linking, or installing into an active Pi environment. Never commit credentials, private session content, generated dependencies, or local machine configuration; the repository lint also rejects home-directory paths, private keys, and common token formats.
 
