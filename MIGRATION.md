@@ -5,11 +5,12 @@
 ### Unfinished child answers
 
 The runtime now accepts a child's text as the final answer only if Pi reports
-that it stopped normally or at the output limit. Text that ended with any other,
-missing or unknown stop reason was previously returned as a complete answer. The
-child now gets the existing single follow-up to finish, and the call fails if
-there is still no final answer. Tool-result `details` and failure diagnostics
-omit a stop reason that Pi does not define.
+that it stopped normally or at the output limit. Text that ended with a
+`pending`, `deferred`, missing or unknown stop reason was previously returned as
+a complete answer. The child now gets the existing single follow-up to finish,
+and the call fails if there is still no final answer. Model errors, aborted
+turns and tool calls were already rejected. Tool-result `details` and failure
+diagnostics omit a stop reason that Pi does not define.
 
 ### Browser-cookie guidance
 
