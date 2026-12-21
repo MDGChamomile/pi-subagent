@@ -5,6 +5,7 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { pathToFileURL } from "node:url";
 import observeRuntime from "./scripts/observe-runtime.ts";
+import { POLICY_ENV } from "./shared.ts";
 import { setEnv } from "./test-support.ts";
 
 const TARGET = "https://fixture.invalid/expected";
@@ -20,7 +21,7 @@ async function harness(actor: "child" | "parent", run: (emit: (name: string, eve
     PI_SUBAGENT_SMOKE_TRACE_FILE: trace,
     PI_SUBAGENT_SMOKE_FETCH_URL: TARGET,
     PI_SUBAGENT_SMOKE_READ_PATH: await realpath(fixture),
-    PI_SUBAGENT_POLICY_FILE: actor === "child" ? "synthetic-policy" : undefined,
+    [POLICY_ENV]: actor === "child" ? "synthetic-policy" : undefined,
   });
   try {
     const handlers = new Map<string, (event: any, ctx?: any) => void>();

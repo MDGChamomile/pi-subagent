@@ -9,6 +9,7 @@ import {
   CAPABILITIES,
   MAX_SCOPE_PATH_LENGTH,
   MAX_SCOPE_ROOTS,
+  MAX_TASK_LENGTH,
   PRESET_NAMES,
   runtimeFilesIn,
   sanitizeDisplayText,
@@ -38,7 +39,7 @@ const CapabilitySchema = StringEnum(CAPABILITIES, {
   description: "local=files only, web=web research tools only (not a credential-isolated sandbox); use separate calls if both investigations are delegated",
 });
 const Parameters = Type.Object({
-  task: Type.String({ minLength: 1, maxLength: 12_000, description: "One focused local or web investigation and required deliverable" }),
+  task: Type.String({ minLength: 1, maxLength: MAX_TASK_LENGTH, description: "One focused local or web investigation and required deliverable" }),
   scope: Type.Array(Type.String({ minLength: 1, maxLength: MAX_SCOPE_PATH_LENGTH }), {
     minItems: 0,
     maxItems: MAX_SCOPE_ROOTS,

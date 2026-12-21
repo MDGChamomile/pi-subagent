@@ -6,7 +6,7 @@ import { join } from "node:path";
 import { stripVTControlCharacters } from "node:util";
 import piSubagentExtension from "./index.ts";
 import { visibleWidth } from "@earendil-works/pi-tui";
-import { MAX_FINAL_BYTES, SUBAGENT_PRESETS, TOOL_NAME } from "./shared.ts";
+import { MAX_FINAL_BYTES, MAX_SCOPE_ROOTS, MAX_TASK_LENGTH, SUBAGENT_PRESETS, TOOL_NAME } from "./shared.ts";
 import { MAX_SUBAGENT_CALLS } from "./invocation-gate.ts";
 import { formatChildOutput } from "./envelope.ts";
 import { boundedParentError } from "./diagnostics.ts";
@@ -331,6 +331,12 @@ describe("pi-subagent extension wiring", () => {
       return true;
     }).finally(() => rm(file));
     assert.equal(started, false);
+  });
+  test("the registered tool states and enforces the runtime limits", async () => {
+    const { description, parameters } = (await startHarness()).toolDefinition;
+    assert.match(description, new RegExp(`up to ${["zero", "one", "two", "three", "four", "five"][MAX_SUBAGENT_CALLS]} parallel calls`));
+    assert.equal(parameters.properties.task.maxLength, MAX_TASK_LENGTH);
+    assert.equal(parameters.properties.scope.maxItems, MAX_SCOPE_ROOTS);
   });
   test("describes web mode without promising credential-isolated public-only access", async () => {
     const harness = await startHarness();

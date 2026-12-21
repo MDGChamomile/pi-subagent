@@ -2,11 +2,12 @@
 import { appendFileSync, realpathSync } from "node:fs";
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import { normalizeInputPath } from "../path-policy.ts";
+import { POLICY_ENV } from "../shared.ts";
 
 export default function observeRuntime(pi: ExtensionAPI): void {
   const trace = process.env.PI_SUBAGENT_SMOKE_TRACE_FILE;
   if (!trace) throw new Error("Smoke trace path is required");
-  const actor = process.env.PI_SUBAGENT_POLICY_FILE ? "child" : "parent";
+  const actor = process.env[POLICY_ENV] ? "child" : "parent";
   const record = (value: Record<string, unknown>) => {
     appendFileSync(trace, `${JSON.stringify({ actor, ...value })}\n`, { encoding: "utf8", mode: 0o600 });
   };
