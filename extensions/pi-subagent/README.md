@@ -104,8 +104,8 @@ The JSON record cap accommodates Pi's default 4.5 MiB base64 image payload plus 
 #### Final answer
 
 - The parent accepts a final answer only after the child guard validates the policy and web tool ownership and publishes its readiness marker.
-- Intermediate assistant turns and investigation tool results are discarded. The collector retains only the last assistant message containing non-empty text without a tool call or terminal model error, then sanitizes and bounds it.
-- A tool-only or token-limited ending gets at most one tool-disabled finalization follow-up. Model errors and aborted turns do not trigger this fallback; Pi owns automatic retry decisions, and existing deadline and tool-budget limits remain enforced. A zero-exit child that still has no final answer is rejected.
+- Intermediate assistant turns and investigation tool results are discarded. The collector retains only the last assistant message containing non-empty text without a tool call, and only if Pi reports that it stopped normally (`stop`) or at the output limit (`length`), then sanitizes and bounds it. Any other, missing, or unknown stop reason is not an answer.
+- A tool-only, token-limited, or otherwise unfinished ending gets at most one tool-disabled finalization follow-up. Model errors and aborted turns do not trigger this fallback; Pi owns automatic retry decisions, and existing deadline and tool-budget limits remain enforced. A zero-exit child that still has no final answer is rejected.
 - Final diff, audit, test, and retrieval validation stays with the parent when it holds the edited files or may need to make follow-up fixes.
 
 #### Partial results
