@@ -12,8 +12,12 @@ New here? Start with the README's [illustrated walkthrough](../../README.md#see-
 
 The README maintains the [requirements and npm installation steps](../../README.md#install), including the [optional web dependency](../../README.md#optional-web-capability). Installing this extension does not grant access to the configured child model.
 
-> [!NOTE]
-> The web guard verifies the dependency's package name, minimum version ([stated in the README](../../README.md#optional-web-capability), stable releases only), declared entry point, and tool provenance. Newer stable versions are allowed without an upper bound so updates are not blocked solely by version; this is not a guarantee of compatibility or package safety. Prereleases and malformed versions are rejected. Existing argument allowlists and execution limits remain enforced, but changes to upstream behavior may require maintenance. Another extension exposing the same tool names does not satisfy the provenance check. Without the web dependency, `local` runs remain available. Both local and web children start with `PI_OFFLINE=1`, preventing automatic downloads of missing search binaries. This startup setting does not block model-provider requests or the web capability's search and fetch requests.
+Without the web dependency, `local` runs remain available. The web guard checks the dependency before using it:
+
+- It verifies the package name, the minimum version ([stated in the README](../../README.md#optional-web-capability), stable releases only), the declared entry point, and tool provenance. Another extension exposing the same tool names does not satisfy the check.
+- Prereleases and malformed versions are rejected. Newer stable versions have no upper bound; this is not a guarantee of compatibility or package safety, and upstream changes may require maintenance.
+
+Children start with `PI_OFFLINE=1`, which prevents automatic downloads of missing search binaries. It does not block model-provider requests or the web capability's search and fetch requests.
 
 ### Source and project installation
 
@@ -24,11 +28,12 @@ pi install /absolute/path/to/pi-subagent
 pi list
 ```
 
-Pi registers the local path without copying the checkout and respects `PI_CODING_AGENT_DIR` for user-level configuration. Updating that checkout updates the installed source; review changes before restarting Pi or running `/reload`. To unregister it without deleting the checkout, use `pi remove /absolute/path/to/pi-subagent`.
+- **Updates:** Pi registers the local path without copying the checkout, so updating the checkout updates the installed source. Review changes before restarting Pi or running `/reload`.
+- **Removal:** `pi remove /absolute/path/to/pi-subagent` unregisters it without deleting the checkout.
+- **One project only:** run `pi install -l /absolute/path/to/pi-subagent` from that project, and use `-l` again to remove it. Project packages load only after Pi's project trust is granted; review the source first. Non-interactive commands may require `--approve`, for a project you have reviewed and trust.
+- **User-level configuration:** installation respects `PI_CODING_AGENT_DIR`. The installation scope does not change the user-level preset settings described below.
 
-For project-only installation, run `pi install -l /absolute/path/to/pi-subagent` from the intended project directory. Project packages load only after Pi's project trust is granted; review the source before granting trust. Use the same `-l` scope when removing the package. Non-interactive project package commands may require `--approve`; use it only after reviewing and trusting that project. Extension installation scope does not change the user-level preset settings described below.
-
-Use one installation method, not npm plus a source package or manual links. If an older installation used symlinks, inspect their destinations and remove only the confirmed Pi Subagent links before switching methods; package removal does not manage those old manual links. Restart Pi or run `/reload` after installation or removal.
+Use one installation method, not npm plus a source package or manual links. If an older installation used symlinks, inspect their destinations and remove only the confirmed Pi Subagent links; package removal does not manage them. Restart Pi or run `/reload` after installation or removal.
 
 ## How it works
 
@@ -58,15 +63,29 @@ The README maintains the [per-run call limits](../../README.md#capabilities), in
 
 ### Presets
 
-Each standard preset selects a child model without changing the main model's thinking level. The default provider/model and thinking for each preset are listed in the [README](../../README.md#presets).
+Each preset selects a child model and thinking level; the defaults are listed in the [README](../../README.md#presets). Lookup and analysis default to OpenAI Codex, and review defaults to Anthropic. Presets never change the parent model or its thinking level.
 
-Lookup and analysis default to OpenAI Codex. Review defaults to Anthropic. Authenticate the provider for each preset you use, or choose another available model in `/pi-subagent-settings`. Each preset has independent overrides. A provider's web/app subscription does not necessarily grant access through Pi's supported authentication methods or API.
+Selecting a provider changes where delegated inputs are sent and may incur its charges. Review those settings and your provider permissions before delegating: there is no automatic provider fallback or per-call approval.
 
-Run **`/pi-subagent-settings`** in TUI mode to configure persistent user defaults. Select a preset, provider, model, and supported thinking level in searchable, height-bounded lists. Type to filter by ID or display name; use arrow keys to scroll. The current setting is marked; Escape goes back a selection step (or exits the first) and Ctrl+C cancels. Review the before/after values and confirm to save; cancelling leaves the file unchanged. Providers and models are filtered using Pi's local authentication metadata, which does not guarantee account access or child availability. Other registered models can still be configured in the settings file; RPC and other non-TUI clients must edit that file directly. This is a user command, not a model-callable tool; it never changes the parent model or thinking level or makes a provider request.
+#### Provider access
 
-The command reads and writes `pi-subagent.json` in Pi's user agent directory, resolved with `getAgentDir()` (`~/.pi/agent` by default, or `PI_CODING_AGENT_DIR`). You can also edit this optional JSON file directly. Settings are read before each call, so saved defaults apply to future calls across sessions without a reload, not to already-running children. Project settings and tool arguments cannot select providers/models.
+- Authenticate the provider of each preset you use through Pi's usual login or environment configuration, or choose another available model. This package does not install models or store credentials.
+- Every model, including a default, needs a Pi registry entry and account access. A provider's web or app subscription does not necessarily grant access through Pi's authentication methods or API.
+- Built-in providers such as Anthropic and OpenRouter and user `models.json` configurations are supported. Providers that need a parent-only extension are not, because child extension discovery stays disabled.
+- The child verifies its effective provider, model, and thinking before each provider request. A mismatch fails closed before transmission.
 
-Only the selected preset is updated; other overrides remain intact and omitted defaults are not materialized. Invalid JSON or settings are not overwritten. Saving uses a private temporary file and atomic replacement, rejects symlink/non-file targets, and serializes command writers with an exclusive `.lock` file. Changes detected since opening the dialog require reopening rather than overwriting. Non-cooperating external editors do not share that lock; avoid editing simultaneously. A crash can leave a `.lock` file: check that no writer is active before manually removing it.
+#### Settings command
+
+Run **`/pi-subagent-settings`** in TUI mode to set persistent user defaults: choose a preset, provider, model, and supported thinking level, review the before and after values, and confirm.
+
+- Type to filter by ID or display name, and use the arrow keys to scroll. The current setting is marked.
+- Escape goes back one step or exits the first, and Ctrl+C cancels. Cancelling leaves the file unchanged.
+- The lists use Pi's local authentication metadata, which does not guarantee account access or child availability. Other registered models can be set in the file.
+- It is a user command, not a model-callable tool, and makes no provider request. RPC and other non-TUI clients must edit the file directly.
+
+#### Settings file
+
+The command reads and writes the optional `pi-subagent.json` in Pi's user agent directory (`~/.pi/agent` by default, or `PI_CODING_AGENT_DIR`). You can also edit it directly. Settings are read before each call, so changes apply to future calls without a reload, not to running children. Project settings and tool arguments cannot select providers or models.
 
 ```json
 {
@@ -82,11 +101,24 @@ Only the selected preset is updated; other overrides remain intact and omitted d
 }
 ```
 
-Omitted presets and fields retain their defaults. To change a model, specify both `provider` and `model`. Provider names start with an ASCII letter or digit and contain at most 128 ASCII letters, digits, `.`, `_`, or `-`. Model IDs may include `@`, slashes (as on OpenRouter), and colons (as on Ollama); they must be nonempty, at most 256 characters, free of control characters, and have no surrounding whitespace, and their spelling is preserved. A thinking-only override is allowed. Accepted thinking names are `off`, `minimal`, `low`, `medium`, `high`, `xhigh`, and `max`; the selected model must support the level according to Pi's metadata. Pi maps these names to each provider's own reasoning controls, so they are not identical token budgets across providers. Unknown fields, malformed settings, unavailable models, and unsupported levels fail during preflight with configuration guidance, not a fallback or silent clamp.
+Replace the placeholders with exact model IDs from your Pi registry.
 
-Replace the placeholders with exact model IDs present in your Pi registry, and authenticate through Pi's usual login/environment configuration. Default models also require a registry entry and account access; configure another available model if necessary. This package does not install models, store credentials, or change the parent model/thinking. Built-in providers such as Anthropic and OpenRouter and user `models.json` configurations are supported; providers requiring parent-only extensions are not, because child extension discovery stays disabled. The child verifies its effective provider/model and thinking before each provider request; disagreement with the selected settings fails closed before transmission.
+| Field | Rules |
+| --- | --- |
+| Omitted preset or field | Keeps its default |
+| `provider` and `model` | Must be given together |
+| `provider` | Starts with an ASCII letter or digit; at most 128 ASCII letters, digits, `.`, `_`, or `-` |
+| `model` | 1–256 characters, no control characters or surrounding whitespace; may include `@`, slashes (as on OpenRouter), and colons (as on Ollama). Spelling is preserved |
+| `thinking` | `off`, `minimal`, `low`, `medium`, `high`, `xhigh`, or `max`, if the model supports it according to Pi's metadata; may be given alone. Pi maps these names to each provider's own controls, so they are not identical token budgets |
 
-Selecting a provider changes where delegated inputs are sent and may incur its charges. Review those settings and your provider permissions before delegating. There is no automatic provider fallback or per-call approval UI. The settings command confirms only the saved defaults, not future provider usage.
+Unknown fields, malformed settings, unavailable models, and unsupported levels fail during preflight with configuration guidance, not a fallback or silent clamp.
+
+When the command saves:
+
+- Only the selected preset is updated. Other overrides stay intact, and omitted defaults are not written.
+- Invalid JSON or settings are not overwritten, and symlink or non-file targets are rejected.
+- The file is replaced atomically through a private temporary file. If it changed after the dialog opened, reopen the dialog.
+- An exclusive `.lock` file serializes command writers. External editors do not share it, so avoid editing at the same time. A crash can leave the file behind: check that no writer is active before removing it.
 
 ### Result and lifecycle
 
@@ -99,7 +131,7 @@ The runtime applies these per-child limits:
 | Final answer | 12 KiB | 12 KiB |
 | Captured JSON record | 6 MiB | 6 MiB |
 
-The JSON record cap accommodates Pi's default 4.5 MiB base64 image payload plus text and metadata. Larger `message_end` or `compaction_end` records still fail closed; this is not an unlimited or arbitrary multi-image response allowance. Intermediate image content is discarded, not returned to the parent.
+The JSON record cap accommodates Pi's default 4.5 MiB base64 image payload plus text and metadata, not arbitrary multi-image responses. Larger `message_end` or `compaction_end` records fail closed. Intermediate image content is discarded, not returned to the parent.
 
 #### Final answer
 
@@ -117,15 +149,18 @@ The JSON record cap accommodates Pi's default 4.5 MiB base64 image payload plus 
 
 #### Termination and cleanup
 
-- Cancellation, timeout, a child JSON protocol error, or a failed progress callback sends SIGTERM to the process group, then SIGKILL after a 5-second grace period unless a POSIX probe confirms that the entire group has disappeared. Probes run at intervals of up to 100 ms; permission errors and other uncertain results retain the grace period and escalation. Already-issued provider requests may still incur usage.
-- A failed first progress update stops the child before the investigation prompt is delivered; later progress failures stop the ongoing investigation. The parent returns a `progress` failure after cleanup, without forwarding callback error text.
-- The direct child's exit alone does not end the wait when descendants may survive, so shutdown can extend beyond the investigation deadline. On POSIX, natural success and error exits also trigger the same bounded cleanup if descendants remain, including descendants holding stdout/stderr open. The investigation timer ends at the direct child's exit, so this cleanup preserves the original result or process failure rather than relabelling it as a timeout. Normal completion without remaining descendants does not add this wait.
-- A dedicated parent-liveness pipe makes the child remove private runtime files and terminate its POSIX process group if the parent exits abruptly. The unreferenced monitor stays armed after session shutdown until the child process actually exits. Native Windows is not supported.
+- **Stopping a child:** cancellation, timeout, a child JSON protocol error, or a failed progress callback sends SIGTERM to the process group, then SIGKILL after a 5-second grace period. The wait ends early only if a POSIX probe, repeated at intervals of up to 100 ms, confirms that the entire group has disappeared; permission errors and other uncertain results do not count. Already-issued provider requests may still incur usage.
+- **Progress failures:** a failed first update stops the child before the investigation prompt is delivered; a later one stops the ongoing investigation. The parent returns a `progress` failure after cleanup, without the callback's error text.
+- **Remaining descendants:** on POSIX, natural success and error exits trigger the same bounded cleanup if descendants remain, including ones holding stdout or stderr open. Shutdown can therefore extend beyond the investigation deadline. The investigation timer ends when the direct child exits, so the original result or failure is kept rather than relabelled as a timeout. Without descendants there is no added wait.
+- **Abrupt parent exit:** a dedicated parent-liveness pipe makes the child remove private runtime files and terminate its POSIX process group. The monitor stays armed after session shutdown until the child process exits.
+
+Native Windows is not supported.
 
 #### Display
 
-- The collapsed call title shows `pi_subagent` and a task preview capped at 100 terminal columns; the entire title is further truncated to fit one row in narrower terminals. Scope and other inputs are hidden. Expanding the row reveals the full task, scope, capability, and preset as JSON-escaped values. This affects display only, not execution inputs or scope enforcement.
-- Each running call reports `mm:ss · model (thinking) running · N reported tokens` once per second. A settled row reports `✓ Complete · 14.2s · Context injected: ~1,820 tokens`, or `⚠ Partial`; expanding it reveals the result envelope and answer. If the runtime byte cap shortened the answer, both views also show an `Output truncated` warning. Truncation does not change the child's complete/partial execution status.
+- **Call title:** the collapsed title shows `pi_subagent` and a task preview capped at 100 terminal columns, truncated further to fit one row. Expanding the row reveals the full task, scope, capability, and preset as JSON-escaped values. This affects display only.
+- **While running:** `mm:ss · model (thinking) running · N reported tokens`, updated once per second.
+- **When settled:** `✓ Complete · 14.2s · Context injected: ~1,820 tokens`, or `⚠ Partial`. Expanding it reveals the result envelope and answer. If the byte cap shortened the answer, both views also show an `Output truncated` warning, which does not change the complete or partial status.
 
 #### Result envelope
 
@@ -138,15 +173,21 @@ Only the bounded result text (`content`) enters the parent model context. Every 
 | `outputTruncated` | Whether the runtime byte cap shortened the answer |
 | `answer` | Untrusted child answer text |
 
-JSON escaping keeps literal markers, quotes, and forged envelope text inside `answer`, not in the runtime fields. The whole serialized envelope, including escaping overhead, fits within the 12 KiB cap and determines the injected-context estimate. That estimate is its UTF-8 byte length divided by four, rounded up: a model-independent size heuristic, not measured tokens or a guaranteed error bound across languages and models. Byte truncation shortens `answer` at a UTF-8 boundary while preserving valid JSON and the runtime fields; it adds no in-body status marker. This separates status provenance but does not make the answer trustworthy or prevent all model-level prompt injection.
+- JSON escaping keeps literal markers, quotes, and forged envelope text inside `answer`, not in the runtime fields. This separates status provenance but does not make the answer trustworthy or prevent all model-level prompt injection.
+- The whole serialized envelope, including escaping overhead, fits within the 12 KiB cap. Byte truncation shortens `answer` at a UTF-8 boundary while preserving valid JSON and the runtime fields, and adds no marker to the text.
+- The injected-context estimate is the envelope's UTF-8 byte length divided by four, rounded up. It is a size heuristic, not measured tokens or a guaranteed error bound.
 
-Parent tool-result `details` retain content-free execution and budget metadata for the UI and host, such as the selected capability, preset, model, scope-root count, status, duration, usage, limit-status flags, and counters. They are not sent to the parent model and never include tasks, queries, URLs, paths, or tool content.
+Parent tool-result `details` hold execution and budget metadata for the UI and host, such as the selected capability, preset, model, scope-root count, status, duration, usage, limit flags, and counters. They are not sent to the parent model and never include tasks, queries, URLs, paths, or tool content.
 
 ## Security boundary
 
 ### Local runs
 
-The child guard canonicalizes every requested path, replaces the tool input with that authorized canonical path, and blocks paths outside the explicit scope, including lexical, absolute, and symlink escapes. Local working directories, scope roots, and per-call canonical paths must remain unchanged by Pi's tool path normalization. Paths containing Unicode spaces introduced by file-URL decoding or symlink resolution are rejected rather than silently targeting a different file; ordinary spaces and Unicode letters remain supported. The child loads no extension besides the guard, so its local tools are Pi's built-ins. Local children do not inherit `RIPGREP_CONFIG_PATH`, preventing user-configured options such as `--follow` from widening recursive grep searches beyond the authorized scope; the parent's environment is unchanged. Local runs do not resolve or load the web extension.
+The child loads no extension besides the guard, so its local tools are Pi's built-ins. The web extension is neither resolved nor loaded.
+
+- The guard canonicalizes every requested path, replaces the tool input with that authorized path, and blocks lexical, absolute, and symlink escapes from the explicit scope.
+- Working directories, scope roots, and per-call canonical paths must remain unchanged by Pi's tool path normalization. Paths containing Unicode spaces, for example from file-URL decoding or symlink resolution, are rejected rather than silently targeting a different file. Ordinary spaces and Unicode letters are supported.
+- Children do not inherit `RIPGREP_CONFIG_PATH`, so options such as `--follow` cannot widen recursive searches. The parent's environment is unchanged.
 
 ### Web runs
 
@@ -162,7 +203,9 @@ An input rejected by argument validation blocks only that call, allowing the chi
 
 ### Trust model and data flow
 
-Before every provider request, the child requires successful guard initialization, web tool ownership validation, and readiness publication in addition to the selected model/thinking. Pi sends compaction summaries without its provider-request hook, so the child applies the same checks when a compaction starts. A compaction that starts after the child's final answer is cancelled instead: the ephemeral child would not use the summary, and the parent's hard deadline still applies until the child exits. Startup failure stops the child before transmission; the parent also independently requires the readiness marker before accepting any answer.
+Before every provider request, the child requires successful guard initialization, web tool ownership validation, published readiness, and the selected model and thinking. A failure stops the child before transmission. The parent also requires the readiness marker before accepting any answer.
+
+Pi sends compaction summaries without its provider-request hook, so the child applies the same checks when a compaction starts. A compaction that starts after the final answer is cancelled instead: the child would not use the summary. The parent's hard deadline still applies until the child exits.
 
 The README describes [what leaves the host](../../README.md#security-and-data-flow): delegated inputs reach the child model provider and the applicable web services, and the final answer returns to the parent. The trusted web extension may also maintain its documented bounded cache or temporary files.
 
@@ -170,19 +213,34 @@ This is an application-level capability boundary, not an OS or network sandbox. 
 
 ## Failure diagnostics
 
-Errors returned to the parent are control-character-sanitized and capped at 4 KiB; failure diagnostics omit tasks, paths, assistant text, and tool-result contents. The last failed tool is recorded only when its name exactly matches a supported local or web tool; unknown or malformed names become the fixed value `unknown` before collection and again at serialization. Child stderr is discarded, while reported child usage, including compaction summaries, is attached to the parent tool result on success and failure.
+Errors returned to the parent are control-character-sanitized and capped at 4 KiB. The error message itself can name a rejected scope path or repeat the provider's error text. The failure diagnostics appended to it omit tasks, paths, assistant text, and tool-result contents. Child stderr is discarded, and no persistent log is created. The last failed tool is named only when it exactly matches a supported local or web tool, and is `unknown` otherwise. Reported child usage, including compaction summaries, is attached to the parent tool result on success and failure.
 
-Unexpected process-exit diagnostics include whether a valid guard readiness marker was observed (`guardReady`) and the exit code or termination signal (`exitSignal`). An absent or invalid marker does not by itself identify the cause of failure. A generic nonzero exit with valid readiness but no observed investigation activity adds a fixed hint to check the selected preset's provider authentication, model access, and `/pi-subagent-settings`. This is troubleshooting guidance, not an authentication diagnosis; it is omitted for signals, guard-owned failures, incomplete observations, or observed assistant messages, tool errors, or tracked activity.
+### Process exits
 
-Guard-owned exit codes distinguish `initialization` (70), `toolOwnership` (71), `readiness` (72), `modelSelection` (73), and `runtime` (74) failures using fixed, content-free parent messages. A final-answer message failure after readiness is a `runtime` failure; subsequent provider requests remain blocked. A budget telemetry write failure also disables tools and blocks subsequent provider requests, because the parent derives the `tool_budget` status only from that telemetry; the call then fails instead of returning a complete or partial result.
+- `guardReady` tells whether a valid readiness marker was observed, next to the exit code or termination signal (`exitSignal`). An absent marker does not by itself identify the cause.
+- Guard-owned exit codes have fixed parent messages: `initialization` (70), `toolOwnership` (71), `readiness` (72), `modelSelection` (73), and `runtime` (74). A final-answer message failure after readiness is a `runtime` failure.
+- A budget telemetry write failure disables tools, blocks later provider requests, and fails the call, because the parent derives the `tool_budget` status only from that telemetry.
+- A generic nonzero exit with valid readiness but no observed activity adds a hint to check the preset's provider authentication, model access, and `/pi-subagent-settings`. This is troubleshooting guidance, not a diagnosis. It is omitted for signals, guard-owned failures, incomplete observations, or any observed assistant message, tool error, or tracked activity.
 
-Failures after collector creation also include model-visible `observations` in the bounded error suffix; they are not host-only details. The parent retains fixed `counts` for validated `turn_start`, assistant `message_update`, tool execution start/end, and automatic retry start/end events. Separate `receipts` count recognized allowlisted type prefixes, even for oversized or malformed records; these do not imply valid events.
+### Observations
 
-`lastEvent`, its age on the parent's monotonic receipt clock, and `lastEventValidated` distinguish unvalidated receipt from a validated event. For Pi's type-first records, only 4 KiB is captured for inspection; larger payloads are discarded while their prefix receipt remains observable. Non-type-first records use the 6 MiB-bounded JSON fallback, but cannot contribute validated observations above 4 KiB. Counters saturate at 1,000,000. Oversized or malformed selected records, invalid event structure, excess tool ends, saturation, and a JSON protocol failure mark observations `incomplete`; after a protocol failure no further events are accepted. An empty observation set is possible on spawn/setup failures. Preflight failures have no collector observations. Complete and partial returns discard these diagnostics, and no persistent log is created.
+Failures after the parent starts reading the child's output also include `observations` in the error text, so the model can see them. Preflight failures have none, spawn or setup failures may have an empty set, and complete and partial results discard them. They fit within the 4 KiB total failure-error cap.
 
-These are untrusted stream observations, not a verified execution trace: IDs are not retained or paired. `toolBalance` is the nonnegative difference between validated starts and ends, or `null` whenever observations are incomplete; it is never proof of active tools.
+| Field | Meaning |
+| --- | --- |
+| `counts` | Validated `turn_start`, assistant `message_update`, tool execution start/end, and automatic retry start/end events |
+| `receipts` | Recognized type prefixes of the same events, even for oversized or malformed records; not proof of a valid event |
+| `lastEvent`, its age, and `lastEventValidated` | The latest event on the parent's monotonic receipt clock, and whether it was validated |
+| `toolBalance` | Validated tool starts minus ends, never negative, or `null` when observations are incomplete; not proof of active tools |
+| `incomplete` | Set by oversized or malformed records, invalid event structure, excess tool ends, saturation, or a JSON protocol failure, after which no further events are accepted |
 
-Pi's JSON `message_update` records are delta-only, but block-end updates carry the completed text, thinking, or tool call, and tool ends contain full results, so records over 4 KiB are routine. Their receipts remain visible, but cannot establish execution or completion; missing events can still hide progress. A tool start without an observed end differs from an observed end followed by assistant streaming, but neither identifies the cause of a stall or confirms when a provider request was sent. Child timestamps, text/thinking, arguments/results, names, IDs, URLs, paths, and raw provider errors are never copied into observations. Observations fit within the 4 KiB total failure-error cap and do not change the 6 MiB JSON record cap.
+Counters saturate at 1,000,000. For Pi's type-first records, only 4 KiB is captured for inspection; larger payloads are discarded while their receipt is still counted. Other records use the 6 MiB-bounded JSON fallback, but cannot contribute validated observations above 4 KiB. This does not change the 6 MiB JSON record cap.
+
+Read them as untrusted stream observations, not a verified execution trace:
+
+- Records over 4 KiB are routine, because block-end updates carry the completed text, thinking, or tool call, and tool ends contain full results. Missing events can still hide progress.
+- A tool start without an observed end differs from an end followed by assistant streaming, but neither identifies the cause of a stall or confirms when a provider request was sent.
+- IDs are not retained or paired. Child timestamps, text, thinking, arguments, results, names, IDs, URLs, paths, and raw provider errors are never copied.
 
 ## Verification
 
