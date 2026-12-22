@@ -213,7 +213,7 @@ This is an application-level capability boundary, not an OS or network sandbox. 
 
 ## Failure diagnostics
 
-Errors returned to the parent are control-character-sanitized and capped at 4 KiB. They never include tasks, paths, assistant text, tool-result contents, or child stderr, and no persistent log is created. The last failed tool is named only when it exactly matches a supported local or web tool, and is `unknown` otherwise. Reported child usage, including compaction summaries, is attached to the parent tool result on success and failure.
+Errors returned to the parent are control-character-sanitized and capped at 4 KiB. The error message itself can name a rejected scope path or repeat the provider's error text. The failure diagnostics appended to it omit tasks, paths, assistant text, and tool-result contents. Child stderr is discarded, and no persistent log is created. The last failed tool is named only when it exactly matches a supported local or web tool, and is `unknown` otherwise. Reported child usage, including compaction summaries, is attached to the parent tool result on success and failure.
 
 ### Process exits
 
