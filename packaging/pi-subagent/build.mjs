@@ -24,6 +24,7 @@ export const packageFiles = [
   ["extensions/pi-subagent/settings-command.ts", "extensions/pi-subagent/settings-command.ts"],
   ["extensions/pi-subagent/settings-picker.ts", "extensions/pi-subagent/settings-picker.ts"],
   ["extensions/pi-subagent/subprocess.ts", "extensions/pi-subagent/subprocess.ts"],
+  ["extensions/pi-subagent/temp-run.ts", "extensions/pi-subagent/temp-run.ts"],
   ["extensions/pi-subagent/child-invocation.ts", "extensions/pi-subagent/child-invocation.ts"],
   ["extensions/pi-subagent/call-display.ts", "extensions/pi-subagent/call-display.ts"],
   ["extensions/pi-subagent/budget-telemetry.ts", "extensions/pi-subagent/budget-telemetry.ts"],
