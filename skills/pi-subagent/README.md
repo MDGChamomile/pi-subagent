@@ -39,4 +39,4 @@ Follow the README's [requirements and installation guide](../../README.md#instal
 - Delegated content reaches the selected child model provider, and the final answer enters the parent model context; web queries and requested URLs also reach the applicable search/fetch services.
 - This is an application-level capability boundary, not an OS sandbox.
 
-For the complete runtime contract, threat model, evaluation, and verification commands, see the [extension guide](../../extensions/pi-subagent/README.md).
+For the complete runtime contract, threat model, and verification commands, see the [extension guide](../../extensions/pi-subagent/README.md).

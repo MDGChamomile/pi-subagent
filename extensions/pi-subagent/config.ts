@@ -3,13 +3,13 @@ import { join } from "node:path";
 import { getAgentDir } from "@earendil-works/pi-coding-agent";
 import { getSupportedThinkingLevels, type Api, type Model } from "@earendil-works/pi-ai";
 import {
-  isRecord, modelRef, PRESET_NAMES, splitModelRef, SUBAGENT_PRESETS, THINKING_LEVELS, type Preset, type Thinking,
+  isRecord, modelRef, PRESET_NAMES, SETTINGS_COMMAND, splitModelRef, SUBAGENT_PRESETS, THINKING_LEVELS, type Preset, type Thinking,
 } from "./shared.ts";
 
 export type PresetSelection = { model: string; thinking: Thinking };
 export type PresetSelections = Record<Preset, PresetSelection>;
 const HELP = "Check presets in pi-subagent.json in the Pi agent directory; configure provider and model together, and a supported thinking level";
-const SELECTION_HELP = "Run /pi-subagent-settings to choose an accessible model and a supported thinking level, or check presets in pi-subagent.json in the Pi agent directory";
+const SELECTION_HELP = `Run /${SETTINGS_COMMAND} to choose an accessible model and a supported thinking level, or check presets in pi-subagent.json in the Pi agent directory`;
 const keysAllowed = (value: Record<string, unknown>, keys: readonly string[]) =>
   Object.keys(value).every((key) => keys.includes(key));
 

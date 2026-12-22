@@ -6,8 +6,10 @@ import { StringEnum, type Usage } from "@earendil-works/pi-ai";
 import { Text, TruncatedText, truncateToWidth } from "@earendil-works/pi-tui";
 import { Type, type Static } from "typebox";
 import {
+  CAPABILITIES,
   MAX_SCOPE_PATH_LENGTH,
   MAX_SCOPE_ROOTS,
+  MAX_TASK_LENGTH,
   PRESET_NAMES,
   runtimeFilesIn,
   sanitizeDisplayText,
@@ -33,11 +35,11 @@ import { registerSubagentSettingsCommand } from "./settings-command.ts";
 const PresetSchema = StringEnum(PRESET_NAMES, {
   description: "Child model preset: lookup-standard for fact-finding, analysis-standard for synthesis, or review-standard for adversarial review",
 });
-const CapabilitySchema = StringEnum(["local", "web"] as const, {
+const CapabilitySchema = StringEnum(CAPABILITIES, {
   description: "local=files only, web=web research tools only (not a credential-isolated sandbox); use separate calls if both investigations are delegated",
 });
 const Parameters = Type.Object({
-  task: Type.String({ minLength: 1, maxLength: 12_000, description: "One focused local or web investigation and required deliverable" }),
+  task: Type.String({ minLength: 1, maxLength: MAX_TASK_LENGTH, description: "One focused local or web investigation and required deliverable" }),
   scope: Type.Array(Type.String({ minLength: 1, maxLength: MAX_SCOPE_PATH_LENGTH }), {
     minItems: 0,
     maxItems: MAX_SCOPE_ROOTS,
@@ -172,6 +174,7 @@ export default function piSubagentExtension(
         { phase: "preflight" },
       ));
     }
+    // Newer Pi versions build StringEnum on their own schema type, which typebox's Static reads as unknown.
     const capability = params.capability as Capability;
     const preset = params.preset as Preset;
     let selection: PresetSelection;

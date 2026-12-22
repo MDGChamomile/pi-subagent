@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Check skill frontmatter and maintained Markdown relative links.
+"""Check maintained worktree Markdown links and skill frontmatter.
 
 This is a lightweight repository check, not a general YAML schema validator.
 """
@@ -8,6 +8,8 @@ from __future__ import annotations
 
 import re
 from pathlib import Path
+
+from repo_lint import worktree_files
 
 
 def has_required_frontmatter(text: str) -> bool:
@@ -51,7 +53,11 @@ def has_required_frontmatter(text: str) -> bool:
 def validate_relative_links(documents: list[Path]) -> list[str]:
     failures = []
     for document in documents:
-        text = document.read_text(encoding="utf-8")
+        try:
+            text = document.read_text(encoding="utf-8")
+        except UnicodeDecodeError:
+            failures.append(f"invalid UTF-8: {document}")
+            continue
         for target in re.findall(r"\[[^]]*\]\(([^)]+)\)", text):
             destination = target.strip()
             if destination.startswith("<") and destination.endswith(">"):
@@ -60,36 +66,27 @@ def validate_relative_links(documents: list[Path]) -> list[str]:
                 continue
             path = (document.parent / destination.split("#", 1)[0]).resolve()
             if not path.exists():
-                failures.append(f"broken link: {document} -> {target}")
+                failures.append(f"broken relative link in {document}")
     return failures
 
 
-def validate_skills(root: Path) -> list[str]:
+def validate_skills(skills: list[Path]) -> list[str]:
     failures = []
-    skills = sorted(root.glob("**/SKILL.md"))
     for skill in skills:
-        text = skill.read_text(encoding="utf-8")
+        try:
+            text = skill.read_text(encoding="utf-8")
+        except UnicodeDecodeError:
+            failures.append(f"invalid UTF-8: {skill}")
+            continue
         if not has_required_frontmatter(text):
             failures.append(f"invalid frontmatter: {skill}")
     return failures + validate_relative_links(skills)
 
 
-def resource_documents(root: Path) -> list[Path]:
-    """Markdown under root other than SKILL.md, which validate_skills checks."""
-    return sorted(
-        path for path in root.rglob("*.md")
-        if path.name != "SKILL.md" and "node_modules" not in path.parts
-    )
-
-
 if __name__ == "__main__":
     root = Path(".")
-    failures = validate_skills(root / "skills")
-    failures += validate_relative_links(
-        [root / name for name in (
-            "README.md", "AGENTS.md", "MIGRATION.md", "CONTRIBUTING.md", "PRINCIPLE.md",
-            "packaging/pi-subagent/DEVELOPMENT.md",
-        )] + resource_documents(root / "extensions") + resource_documents(root / "skills")
-    )
+    documents = [path for path in worktree_files(root) if path.suffix == ".md"]
+    skills = [path for path in documents if path.name == "SKILL.md" and path.is_relative_to(root / "skills")]
+    failures = validate_skills(skills) + validate_relative_links([path for path in documents if path not in skills])
     if failures:
         raise SystemExit("\n".join(failures))

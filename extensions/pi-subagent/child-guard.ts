@@ -10,6 +10,7 @@ import {
   BUDGET_TELEMETRY_ENV,
   CHILD_GUARD_EXIT_CODES,
   errorMessage,
+  isCapability,
   isRecord,
   LIFETIME_TOOL_CALL_LIMIT,
   MAX_SCOPE_ROOTS,
@@ -41,7 +42,7 @@ function loadPolicy(): { policy: ChildPolicy; policyPath: string } {
     parsed.version !== 1 ||
     typeof parsed.cwd !== "string" ||
     !Array.isArray(parsed.roots) ||
-    (parsed.capability !== "local" && parsed.capability !== "web")
+    !isCapability(parsed.capability)
   ) {
     throw new Error("child policy is malformed");
   }
@@ -115,10 +116,7 @@ function isFinalAnswer(message: AssistantMessage): boolean {
   const hasText = content.some((part) => part.type === "text" && part.text.trim().length > 0);
   return hasText
     && !hasToolCall
-    && message.stopReason !== "error"
-    && message.stopReason !== "aborted"
-    && message.stopReason !== "toolUse"
-    && message.stopReason !== "length";
+    && message.stopReason === "stop";
 }
 
 /** Asks the model for a tool-free final answer, at most once per child. */

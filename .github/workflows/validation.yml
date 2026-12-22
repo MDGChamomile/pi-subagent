@@ -5,11 +5,35 @@ on:
     branches: [main, updates]
     tags: ["**"]
   pull_request:
+    types: [opened, synchronize, reopened, edited]
 
 permissions:
   contents: read
 
 jobs:
+  pr-base:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 2
+    steps:
+      - name: Task PRs target updates; only updates targets main
+        env:
+          BASE: ${{ github.base_ref }}
+          HEAD: ${{ github.head_ref }}
+          SAME_REPOSITORY: ${{ github.event.pull_request.head.repo.full_name == github.repository }}
+        run: |
+          case "$BASE" in
+            updates) ;;
+            main)
+              if [ "$HEAD" != updates ] || [ "$SAME_REPOSITORY" != true ]; then
+                echo "::error::Only this repository's updates branch may target main; retarget this PR to updates."
+                exit 1
+              fi ;;
+            *)
+              echo "::error::Task PRs target updates, not $BASE."
+              exit 1 ;;
+          esac
+
   skills:
     runs-on: ubuntu-24.04
     timeout-minutes: 5

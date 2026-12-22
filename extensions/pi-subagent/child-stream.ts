@@ -1,5 +1,5 @@
 import { StringDecoder } from "node:string_decoder";
-import type { Usage } from "@earendil-works/pi-ai";
+import type { StopReason, Usage } from "@earendil-works/pi-ai";
 import { diagnosticToolName } from "./diagnostics.ts";
 import {
   isRecord,
@@ -65,6 +65,16 @@ function assistantMode(message: { content?: unknown }): AssistantMode {
   return "empty";
 }
 
+// Child records are untrusted: keep only Pi's own stop reasons, never arbitrary text.
+// Typechecking fails when an installed Pi adds one, so its meaning here gets decided.
+const STOP_REASONS = {
+  pending: true, stop: true, length: true, toolUse: true, error: true, aborted: true, deferred: true,
+} satisfies Record<StopReason, true>;
+
+function knownStopReason(value: unknown): StopReason | undefined {
+  return typeof value === "string" && Object.hasOwn(STOP_REASONS, value) ? value as StopReason : undefined;
+}
+
 export type ChildJsonSnapshot = {
   finalOutput: string;
   finalOutputReceivedAt?: number;
@@ -72,7 +82,7 @@ export type ChildJsonSnapshot = {
   lastToolError?: string;
   assistantMessageCount: number;
   lastAssistantMode: AssistantMode;
-  stopReason?: string;
+  stopReason?: StopReason;
   errorMessage?: string;
   protocolError?: string;
   observations: ChildFailureObservations;
@@ -124,7 +134,7 @@ export class ChildJsonCollector {
   private lastToolError: string | undefined;
   private assistantMessageCount = 0;
   private lastAssistantMode: AssistantMode = "none";
-  private stopReason: string | undefined;
+  private stopReason: StopReason | undefined;
   private errorMessage: string | undefined;
   private protocolError: string | undefined;
   private readonly usage = emptyUsage();
@@ -290,13 +300,11 @@ export class ChildJsonCollector {
     this.assistantMessageCount += 1;
     this.lastAssistantMode = assistantMode(message);
     addUsage(this.usage, message.usage);
-    if (typeof message.stopReason === "string") this.stopReason = message.stopReason;
+    this.stopReason = knownStopReason(message.stopReason);
     this.errorMessage = typeof message.errorMessage === "string" ? message.errorMessage : undefined;
     // Keep length-limited text as evidence; selectPartialReason marks an unrecovered length stop as partial.
     const eligible = this.lastAssistantMode === "text"
-      && message.stopReason !== "toolUse"
-      && message.stopReason !== "error"
-      && message.stopReason !== "aborted";
+      && (this.stopReason === "stop" || this.stopReason === "length");
     this.finalOutput = eligible ? assistantText(message) : "";
     // Use the parent's receipt clock, never an untrusted child timestamp or exit time.
     this.finalOutputReceivedAt = eligible ? Date.now() : undefined;

@@ -104,8 +104,8 @@ The JSON record cap accommodates Pi's default 4.5 MiB base64 image payload plus 
 #### Final answer
 
 - The parent accepts a final answer only after the child guard validates the policy and web tool ownership and publishes its readiness marker.
-- Intermediate assistant turns and investigation tool results are discarded. The collector retains only the last assistant message containing non-empty text without a tool call or terminal model error, then sanitizes and bounds it.
-- A tool-only or token-limited ending gets at most one tool-disabled finalization follow-up. Model errors and aborted turns do not trigger this fallback; Pi owns automatic retry decisions, and existing deadline and tool-budget limits remain enforced. A zero-exit child that still has no final answer is rejected.
+- Intermediate assistant turns and investigation tool results are discarded. The collector retains only the last assistant message containing non-empty text without a tool call, and only if Pi reports that it stopped normally (`stop`) or at the output limit (`length`), then sanitizes and bounds it. Any other, missing, or unknown stop reason is not an answer.
+- A tool-only, token-limited, or otherwise unfinished ending gets at most one tool-disabled finalization follow-up. Model errors and aborted turns do not trigger this fallback; Pi owns automatic retry decisions, and existing deadline and tool-budget limits remain enforced. A zero-exit child that still has no final answer is rejected.
 - Final diff, audit, test, and retrieval validation stays with the parent when it holds the edited files or may need to make follow-up fixes.
 
 #### Partial results
@@ -156,6 +156,8 @@ The web extension loads before the guard, making the guard the final `tool_call`
 - fetches allow at most five readable HTTP(S) URLs under the web extension's SSRF policy; omitted modes are explicitly set to `readable`, regardless of the web extension's default mode (its allowed-mode restrictions still apply);
 - caller-selected providers or proxies, local files, browser-cookie authentication, answer/model/media modes, embedded URL credentials, and forced GitHub clones are rejected.
 
+Browser-cookie protection is limited to tool inputs and environment variables. The allowlist rejects requests for cookie authentication, and children do not inherit `PI_ALLOW_BROWSER_COOKIES` or `FEYNMAN_ALLOW_BROWSER_COOKIES`. Children read the same Pi agent directory as the parent, however, so if `allowBrowserCookies` is enabled in pi-web-access's `web-search.json`, its Gemini Web paths for searches and some fetches can still use your browser cookies in a child. Leave that setting off if delegated web research must not use your browser sessions.
+
 An input rejected by argument validation blocks only that call, allowing the child to correct it. Every corrected call is validated independently. Lifetime budget exhaustion instead starts finalization, as described in [Result and lifecycle](#result-and-lifecycle).
 
 ### Trust model and data flow
@@ -186,6 +188,6 @@ Pi's JSON `message_update` records are delta-only, but block-end updates carry t
 
 Offline transport tests use synthetic credentials and responses for the Codex SSE path. The opt-in live smoke checks outgoing requests for the default Codex and Anthropic presets.
 
-See the [development verification guide](DEVELOPMENT.md#verification) for source-checkout commands, prerequisites, and coverage limits. Live checks require separate authorization for provider usage and input disclosure. Installing the npm package does not require running evaluation scripts or installing development test dependencies.
+Source-checkout checks are described in [CONTRIBUTING.md](../../CONTRIBUTING.md#source-and-checks), and `python3 -B extensions/pi-subagent/scripts/live_smoke.py --help` shows live smoke setup when run from the repository root. Live checks require separate authorization for provider usage and input disclosure. Installing the npm package does not require running evaluation scripts or installing development test dependencies.
 
-Historical pilots are limited calibration results, not evidence of universal quality or speed improvements. See the [development evaluation guide](DEVELOPMENT.md#evaluation) for the frozen historical evidence and earlier evaluation scripts.
+Historical pilots are limited calibration results, not evidence of universal quality or speed improvements. Earlier evaluation scripts and pilot reports are linked from the [last development guide that listed them](https://github.com/MDGChamomile/pi-subagent/blob/f3644f0feaf8f10396099981d296a4416a25bfc2/extensions/pi-subagent/DEVELOPMENT.md#evaluation).

@@ -11,11 +11,18 @@ import { convertResponsesMessages } from "@earendil-works/pi-ai/api/openai-respo
 import { buildChildInvocation, runChild } from "./subprocess.ts";
 import { ChildRunError, type ChildResult } from "./child-result.ts";
 import { emptyUsage } from "./child-stream.ts";
-import { CHILD_GUARD_EXIT_CODES, MAX_FINAL_BYTES, MAX_PARENT_ERROR_BYTES, runtimeFilesIn } from "./shared.ts";
+import { ALLOWED_FILE_TOOLS, CHILD_GUARD_EXIT_CODES, MAX_FINAL_BYTES, MAX_PARENT_ERROR_BYTES, runtimeFilesIn } from "./shared.ts";
 import { buildChildPolicy } from "./path-policy.ts";
 import { setEnv } from "./test-support.ts";
 
 const FAKE_CHILD = fileURLToPath(new URL("./fixtures/fake-child.mjs", import.meta.url));
+const CONTENT_FREE_DIAGNOSTICS = new Set([
+  "phase", "exitCode", "exitSignal", "guardReady", "stopReason", "durationMs", "assistantMessages",
+  "lastAssistantMode", "toolErrors", "lastToolError", "observations",
+]);
+const CONTENT_FREE_OBSERVATIONS = new Set([
+  "counts", "receipts", "lastEvent", "lastEventAgeMs", "lastEventValidated", "toolBalance", "incomplete",
+]);
 const ABRUPT_PARENT = fileURLToPath(new URL("./fixtures/abrupt-parent.mjs", import.meta.url));
 
 async function withFixture<T>(scenario: string, run: (options: Parameters<typeof runChild>[0]) => Promise<T>): Promise<T> {
@@ -385,6 +392,22 @@ describe("pi-subagent spawned-child integration", () => {
           return true;
         },
       );
+    });
+  }
+
+  for (const toolName of ALLOWED_FILE_TOOLS) {
+    test(`failure diagnostics stay content-free after a failed ${toolName}`, async () => {
+      await assert.rejects(() => withFixture(`process-error-tool-path-${toolName}`, (options) => runChild(options)), (error: unknown) => {
+        assert.ok(error instanceof ChildRunError);
+        assert.doesNotMatch(error.message, /private-|\/scope\//);
+        const diagnostics = JSON.parse(error.message.split("[Subagent diagnostics ")[1]!.slice(0, -1));
+        assert.equal(diagnostics.lastToolError, toolName);
+        for (const key of Object.keys(diagnostics)) assert.ok(CONTENT_FREE_DIAGNOSTICS.has(key), `unreviewed diagnostics field: ${key}`);
+        for (const key of Object.keys(diagnostics.observations)) {
+          assert.ok(CONTENT_FREE_OBSERVATIONS.has(key), `unreviewed observations field: ${key}`);
+        }
+        return true;
+      });
     });
   }
 

@@ -6,7 +6,7 @@ import type { ChildJsonSnapshot } from "./child-stream.ts";
 import { boundedParentError } from "./diagnostics.ts";
 import { formatChildOutput } from "./envelope.ts";
 import {
-  CHILD_GUARD_EXIT_CODES, CHILD_TIMEOUT_MS, READY_MARKER,
+  CHILD_GUARD_EXIT_CODES, CHILD_TIMEOUT_MS, READY_MARKER, SETTINGS_COMMAND,
   type PartialReason, type ResultStatus, type RuntimeFiles,
   type SubagentFailureDiagnostics, type SubagentFailurePhase,
 } from "./shared.ts";
@@ -78,7 +78,7 @@ function describeChildExit(
     && !snapshot.observations.incomplete
     && Object.values(snapshot.observations.receipts).every((count) => count === 0)) {
     // Missing stream activity does not prove an authentication failure.
-    message += ". No investigation activity was observed; the cause is unknown. Check the selected preset's provider authentication and model access, or review /pi-subagent-settings.";
+    message += `. No investigation activity was observed; the cause is unknown. Check the selected preset's provider authentication and model access, or review /${SETTINGS_COMMAND}.`;
   }
   return message;
 }

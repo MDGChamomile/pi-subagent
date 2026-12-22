@@ -67,8 +67,8 @@ export function renderExtensionReadme(source, version) {
     /(\]\()(assets\/[^\s)]+)(\))/g,
     (_, prefix, target, suffix) => `${prefix}${rawAssets}${target}${suffix}`,
   ).replace(
-    /(\]\()(DEVELOPMENT\.md(?:#[^\s)]+)?)(\))/g,
-    (_, prefix, target, suffix) => `${prefix}https://github.com/MDGChamomile/pi-subagent/blob/v${version}/extensions/pi-subagent/${target}${suffix}`,
+    /(\]\()\.\.\/\.\.\/(CONTRIBUTING\.md(?:#[^\s)]+)?)(\))/g,
+    (_, prefix, target, suffix) => `${prefix}https://github.com/MDGChamomile/pi-subagent/blob/v${version}/${target}${suffix}`,
   );
 }
 
