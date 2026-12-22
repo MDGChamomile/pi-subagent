@@ -20,6 +20,26 @@ export function isValidProviderModel(provider: unknown, model: unknown): boolean
     !/[\u0000-\u001f\u007f-\u009f]/.test(model);
 }
 
+function parsePresetOverride(override: unknown): Partial<PresetSelection> {
+  if (!isRecord(override) || !keysAllowed(override, ["provider", "model", "thinking"])) {
+    throw new Error(`Invalid subagent preset settings. ${HELP}`);
+  }
+  const selection: Partial<PresetSelection> = {};
+  if (override.provider !== undefined || override.model !== undefined) {
+    if (!isValidProviderModel(override.provider, override.model)) {
+      throw new Error(`Invalid subagent provider/model settings. ${HELP}`);
+    }
+    selection.model = modelRef({ provider: override.provider as string, id: override.model as string });
+  }
+  if (override.thinking !== undefined) {
+    if (!THINKING_LEVELS.includes(override.thinking as Thinking)) {
+      throw new Error(`Invalid subagent thinking setting. ${HELP}`);
+    }
+    selection.thinking = override.thinking as Thinking;
+  }
+  return selection;
+}
+
 export function parsePresetSettings(value: unknown): PresetSelections {
   if (!isRecord(value) || !keysAllowed(value, ["presets"]) ||
     (value.presets !== undefined && (!isRecord(value.presets) || !keysAllowed(value.presets, PRESET_NAMES)))) {
@@ -28,22 +48,7 @@ export function parsePresetSettings(value: unknown): PresetSelections {
   const selections = Object.fromEntries(PRESET_NAMES.map((name) => [name, { ...SUBAGENT_PRESETS[name] }])) as PresetSelections;
   for (const name of PRESET_NAMES) {
     const override = (value.presets as Record<string, unknown> | undefined)?.[name];
-    if (override === undefined) continue;
-    if (!isRecord(override) || !keysAllowed(override, ["provider", "model", "thinking"])) {
-      throw new Error(`Invalid subagent preset settings. ${HELP}`);
-    }
-    if (override.provider !== undefined || override.model !== undefined) {
-      if (!isValidProviderModel(override.provider, override.model)) {
-        throw new Error(`Invalid subagent provider/model settings. ${HELP}`);
-      }
-      selections[name].model = modelRef({ provider: override.provider as string, id: override.model as string });
-    }
-    if (override.thinking !== undefined) {
-      if (!THINKING_LEVELS.includes(override.thinking as Thinking)) {
-        throw new Error(`Invalid subagent thinking setting. ${HELP}`);
-      }
-      selections[name].thinking = override.thinking as Thinking;
-    }
+    if (override !== undefined) selections[name] = { ...selections[name], ...parsePresetOverride(override) };
   }
   return selections;
 }

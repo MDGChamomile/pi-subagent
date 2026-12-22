@@ -46,6 +46,30 @@ function assertStableToolPath(path: string, cwd: string): void {
   }
 }
 
+async function resolveScopeRoot(raw: string, cwd: string): Promise<ScopeRoot> {
+  if (raw.length > MAX_SCOPE_PATH_LENGTH) throw new Error(`Each scope path must be at most ${MAX_SCOPE_PATH_LENGTH} characters`);
+  const logical = normalizeInputPath(raw, cwd);
+  const canonical = await realpath(logical).catch(() => {
+    throw new Error(`Scope path does not exist or cannot be resolved: ${raw}`);
+  });
+  assertStableToolPath(canonical, cwd);
+  if (!isWithin(cwd, canonical)) {
+    throw new Error(`Scope path must stay inside the current working directory: ${raw}`);
+  }
+  const info = await lstat(canonical);
+  if (!info.isFile() && !info.isDirectory()) throw new Error(`Scope path must be a regular file or directory: ${raw}`);
+  return { path: canonical, kind: info.isDirectory() ? "directory" : "file" };
+}
+
+const covers = (outer: ScopeRoot, inner: ScopeRoot) =>
+  outer.path === inner.path || (outer.kind === "directory" && isWithin(outer.path, inner.path));
+
+/** Add a root unless one already covers it, and drop the roots that it covers. */
+function addScopeRoot(roots: ScopeRoot[], root: ScopeRoot): ScopeRoot[] {
+  if (roots.some((existing) => covers(existing, root))) return roots;
+  return [...roots.filter((existing) => !covers(root, existing)), root];
+}
+
 export async function buildChildPolicy(
   cwdInput: string,
   scopeInputs: readonly string[],
@@ -65,28 +89,8 @@ export async function buildChildPolicy(
   const cwdInfo = await stat(cwd);
   if (!cwdInfo.isDirectory()) throw new Error("Current working directory is not a directory");
 
-  const roots: ScopeRoot[] = [];
-  for (const raw of scopeInputs) {
-    if (raw.length > MAX_SCOPE_PATH_LENGTH) throw new Error(`Each scope path must be at most ${MAX_SCOPE_PATH_LENGTH} characters`);
-    const logical = normalizeInputPath(raw, cwd);
-    const canonical = await realpath(logical).catch(() => {
-      throw new Error(`Scope path does not exist or cannot be resolved: ${raw}`);
-    });
-    assertStableToolPath(canonical, cwd);
-    if (!isWithin(cwd, canonical)) {
-      throw new Error(`Scope path must stay inside the current working directory: ${raw}`);
-    }
-    const info = await lstat(canonical);
-    if (!info.isFile() && !info.isDirectory()) throw new Error(`Scope path must be a regular file or directory: ${raw}`);
-    const root: ScopeRoot = { path: canonical, kind: info.isDirectory() ? "directory" : "file" };
-    if (roots.some((existing) => existing.path === root.path || (existing.kind === "directory" && isWithin(existing.path, root.path)))) {
-      continue;
-    }
-    for (let index = roots.length - 1; index >= 0; index--) {
-      if (root.kind === "directory" && isWithin(root.path, roots[index]!.path)) roots.splice(index, 1);
-    }
-    roots.push(root);
-  }
+  let roots: ScopeRoot[] = [];
+  for (const raw of scopeInputs) roots = addScopeRoot(roots, await resolveScopeRoot(raw, cwd));
   return { version: 1, cwd, capability, roots };
 }
 

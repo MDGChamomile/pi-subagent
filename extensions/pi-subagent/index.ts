@@ -1,9 +1,6 @@
-import { chmod, rm, writeFile } from "node:fs/promises";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { rm } from "node:fs/promises";
 import type { ExtensionAPI, ExtensionContext } from "@earendil-works/pi-coding-agent";
-import { StringEnum, type Usage } from "@earendil-works/pi-ai";
-import { Text, TruncatedText, truncateToWidth } from "@earendil-works/pi-tui";
+import { StringEnum } from "@earendil-works/pi-ai";
 import { Type, type Static } from "typebox";
 import {
   CAPABILITIES,
@@ -11,23 +8,18 @@ import {
   MAX_SCOPE_ROOTS,
   MAX_TASK_LENGTH,
   PRESET_NAMES,
-  runtimeFilesIn,
-  sanitizeDisplayText,
-  singleLineDisplayText,
   TOOL_NAME,
   type Capability,
   type ChildPolicy,
-  type PartialReason,
   type Preset,
-  type ResultStatus,
-  type Thinking,
 } from "./shared.ts";
-import { buildChildPolicy, makeCanonicalTempDirectory } from "./path-policy.ts";
+import { buildChildPolicy } from "./path-policy.ts";
 import { resolveWebExtensionPath } from "./web-provenance.ts";
 import { invocationLimitBlock, MAX_SUBAGENT_CALLS, ModelInvocationGate } from "./invocation-gate.ts";
 import { boundedParentError } from "./diagnostics.ts";
-import { formatResultSummary } from "./call-display.ts";
+import { renderSubagentCall, renderSubagentResult } from "./call-display.ts";
 import { runChild } from "./subprocess.ts";
+import { runInTempDirectory, type ExtensionRuntime, type PreparedRun } from "./temp-run.ts";
 import { ChildRunError } from "./child-result.ts";
 import { loadPresetSettings, validatePresetSelection, type PresetSelection } from "./config.ts";
 import { registerSubagentSettingsCommand } from "./settings-command.ts";
@@ -48,106 +40,6 @@ const Parameters = Type.Object({
   capability: CapabilitySchema,
   preset: PresetSchema,
 }, { additionalProperties: false });
-
-type SubagentDetails = {
-  capability: Capability;
-  preset: Preset;
-  model: string;
-  thinking: Thinking;
-  scopeRoots: number;
-  status: ResultStatus;
-  partialReason?: PartialReason;
-  toolCallsAttempted: number;
-  toolCallsExecuted: number;
-  deniedCalls: number;
-  hardLimitReached: boolean;
-  durationMs: number;
-  exitCode: number;
-  stopReason?: string;
-  outputTruncated: boolean;
-  contextTokens: number;
-  usage: Usage;
-};
-
-type ExtensionRuntime = { runChild: typeof runChild; removeTempDirectory: typeof rm };
-
-type PreparedRun = {
-  capability: Capability;
-  preset: Preset;
-  model: string;
-  thinking: Thinking;
-  webExtensionPath: string | undefined;
-  policy: ChildPolicy;
-};
-
-async function runInTempDirectory(
-  runtime: ExtensionRuntime,
-  run: PreparedRun & Pick<Parameters<typeof runChild>[0], "task" | "signal" | "onUpdate">,
-): Promise<{ content: Array<{ type: "text"; text: string }>; details: SubagentDetails; usage: Usage }> {
-  const { capability, preset, model, thinking, webExtensionPath, policy } = run;
-  let tempDir: string;
-  try {
-    tempDir = await makeCanonicalTempDirectory(join(tmpdir(), "pi-subagent-"));
-  } catch (error) {
-    throw new Error(boundedParentError(error, { phase: "setup" }));
-  }
-  let executionError: unknown;
-  let completedUsage: ChildRunError["usage"] | undefined;
-  let childStarted = false;
-  try {
-    await chmod(tempDir, 0o700);
-    const files = runtimeFilesIn(tempDir);
-    await writeFile(files.policy, JSON.stringify(policy), { encoding: "utf8", mode: 0o600, flag: "wx" });
-    childStarted = true;
-    const result = await runtime.runChild({
-      policy,
-      files,
-      webExtensionPath,
-      task: run.task,
-      model,
-      thinking,
-      signal: run.signal,
-      onUpdate: run.onUpdate,
-    });
-    completedUsage = result.usage;
-    return {
-      content: [{ type: "text", text: result.output }],
-      details: {
-        capability,
-        preset,
-        model,
-        thinking,
-        scopeRoots: policy.roots.length,
-        status: result.status,
-        partialReason: result.partialReason,
-        toolCallsAttempted: result.budget.toolCallsAttempted,
-        toolCallsExecuted: result.budget.toolCallsExecuted,
-        deniedCalls: result.budget.deniedCalls,
-        hardLimitReached: result.budget.hardLimitReached,
-        durationMs: result.durationMs,
-        exitCode: result.exitCode,
-        stopReason: result.stopReason,
-        outputTruncated: result.outputTruncated,
-        contextTokens: result.contextTokens,
-        usage: result.usage,
-      },
-      usage: result.usage,
-    };
-  } catch (error) {
-    executionError = error;
-    if (!childStarted) throw new Error(boundedParentError(error, { phase: "setup" }));
-    throw error;
-  } finally {
-    try {
-      await runtime.removeTempDirectory(tempDir, { recursive: true, force: true });
-    } catch (cleanupError) {
-      if (executionError === undefined) {
-        const message = boundedParentError(cleanupError, { phase: "cleanup" });
-        throw completedUsage ? new ChildRunError(message, completedUsage) : new Error(message);
-      }
-    }
-  }
-}
 
 export default function piSubagentExtension(
   pi: ExtensionAPI,
@@ -211,34 +103,8 @@ export default function piSubagentExtension(
         throw new Error(boundedParentError(error));
       }
     },
-    renderCall(args, theme, { expanded }) {
-      const title = theme.fg("toolTitle", theme.bold(TOOL_NAME));
-      if (expanded) {
-        const inputs = Object.entries(args ?? {}).map(([key, value]) =>
-          theme.fg("muted", sanitizeDisplayText(`${key}: ${JSON.stringify(value)}`)));
-        return new Text([title, ...inputs].join("\n"), 0, 0);
-      }
-      const task = typeof args?.task === "string"
-        ? singleLineDisplayText(args.task).trim()
-        : "";
-      const preview = truncateToWidth(task, 100);
-      return new TruncatedText(title + (preview ? ` ${theme.fg("accent", preview)}` : ""), 0, 0);
-    },
-    renderResult(result, { expanded, isPartial }, theme) {
-      const text = result.content.find((part) => part.type === "text");
-      const output = text?.type === "text" ? text.text : "";
-      if (isPartial) return new Text(theme.fg("muted", output), 0, 0);
-
-      const details = result.details as Partial<SubagentDetails> | undefined;
-      if (!details?.status || details.durationMs === undefined || details.contextTokens === undefined) {
-        return new Text(output, 0, 0);
-      }
-
-      const summary = formatResultSummary(details.status, details.durationMs, details.contextTokens);
-      const styled = theme.fg(details.status === "partial" ? "warning" : "success", summary)
-        + (details.outputTruncated ? theme.fg("warning", " · Output truncated") : "");
-      return new Text(expanded && output ? `${styled}\n\n${output}` : styled, 0, 0);
-    },
+    renderCall: (args, theme, { expanded }) => renderSubagentCall(args, theme, expanded),
+    renderResult: (result, options, theme) => renderSubagentResult(result, options, theme),
   });
 
   pi.on("session_start", clearRun);
