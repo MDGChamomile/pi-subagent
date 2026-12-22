@@ -1,15 +1,8 @@
 import { StringDecoder } from "node:string_decoder";
 import type { StopReason, Usage } from "@earendil-works/pi-ai";
+import { ChildObservations, isObservedEvent, MAX_OBSERVED_RECORD_BYTES } from "./child-observations.ts";
 import { diagnosticToolName } from "./diagnostics.ts";
-import {
-  isRecord,
-  MAX_JSON_LINE_BYTES,
-  MAX_OBSERVATION_COUNT,
-  OBSERVED_CHILD_EVENTS,
-  observedEventRecord,
-  type ChildFailureObservations,
-  type ObservedChildEvent,
-} from "./shared.ts";
+import { isRecord, MAX_JSON_LINE_BYTES, type ChildFailureObservations, type ObservedChildEvent } from "./shared.ts";
 
 export function emptyUsage(): Usage {
   return {
@@ -22,22 +15,20 @@ export function emptyUsage(): Usage {
   };
 }
 
+const finiteNumber = (value: unknown) => typeof value === "number" && Number.isFinite(value) ? value : undefined;
+
 function addUsage(total: Usage, usage: unknown): void {
   if (!isRecord(usage)) return;
   for (const key of ["input", "output", "cacheRead", "cacheWrite", "totalTokens"] as const) {
-    const amount = usage[key];
-    total[key] += typeof amount === "number" && Number.isFinite(amount) ? amount : 0;
+    total[key] += finiteNumber(usage[key]) ?? 0;
   }
   for (const key of ["cacheWrite1h", "reasoning"] as const) {
-    const amount = usage[key];
-    if (typeof amount === "number" && Number.isFinite(amount)) total[key] = (total[key] ?? 0) + amount;
+    const amount = finiteNumber(usage[key]);
+    if (amount !== undefined) total[key] = (total[key] ?? 0) + amount;
   }
-  const cost = usage.cost;
-  if (isRecord(cost)) {
-    for (const key of ["input", "output", "cacheRead", "cacheWrite", "total"] as const) {
-      const amount = cost[key];
-      total.cost[key] += typeof amount === "number" && Number.isFinite(amount) ? amount : 0;
-    }
+  if (!isRecord(usage.cost)) return;
+  for (const key of ["input", "output", "cacheRead", "cacheWrite", "total"] as const) {
+    total.cost[key] += finiteNumber(usage.cost[key]) ?? 0;
   }
 }
 
@@ -89,26 +80,6 @@ export type ChildJsonSnapshot = {
   usage: Usage;
 };
 
-const MAX_OBSERVED_RECORD_BYTES = 4096;
-
-const isPositiveInteger = (value: unknown) => Number.isSafeInteger(value) && (value as number) > 0;
-
-const OBSERVED_EVENT_VALIDATORS = {
-  turn_start: () => true,
-  tool_execution_start: (event) =>
-    typeof event.toolCallId === "string" && typeof event.toolName === "string" && isRecord(event.args),
-  tool_execution_end: (event) =>
-    typeof event.toolCallId === "string" && typeof event.toolName === "string" && isRecord(event.result)
-    && typeof event.isError === "boolean",
-  // Pi's JSON mode emits delta-only updates without the SDK's cumulative message.
-  message_update: (event) => isRecord(event.assistantMessageEvent) && typeof event.assistantMessageEvent.type === "string"
-    && ["start", "text_start", "text_delta", "text_end", "thinking_start", "thinking_delta", "thinking_end", "toolcall_start", "toolcall_delta", "toolcall_end"].includes(event.assistantMessageEvent.type),
-  auto_retry_start: (event) =>
-    isPositiveInteger(event.attempt) && isPositiveInteger(event.maxAttempts)
-    && typeof event.delayMs === "number" && Number.isFinite(event.delayMs) && event.delayMs >= 0,
-  auto_retry_end: (event) => isPositiveInteger(event.attempt) && typeof event.success === "boolean",
-} satisfies Record<ObservedChildEvent, (event: Record<string, unknown>) => boolean>;
-
 /**
  * Consumes Pi's LF-delimited JSON stream while retaining only the last eligible
  * assistant answer. Intermediate assistant turns and ordinary child tool output are
@@ -121,13 +92,8 @@ export class ChildJsonCollector {
   private lineBytes = 0;
   private disposition: "unknown" | "capture" | "observe" | "discard" = "unknown";
   private capturedType: "message_end" | "compaction_end" | undefined;
-  private readonly eventCounts = observedEventRecord(() => 0);
-  private readonly eventReceipts = observedEventRecord(() => 0);
   private pendingObservedType: ObservedChildEvent | undefined;
-  private lastEvent: ObservedChildEvent | undefined;
-  private lastEventAt: number | undefined;
-  private lastEventValidated = false;
-  private observationsIncomplete = false;
+  private readonly observations = new ChildObservations();
   private finalOutput = "";
   private finalOutputReceivedAt: number | undefined;
   private toolErrorCount = 0;
@@ -177,16 +143,7 @@ export class ChildJsonCollector {
       stopReason: this.stopReason,
       errorMessage: this.errorMessage,
       protocolError: this.protocolError,
-      observations: {
-        counts: { ...this.eventCounts },
-        receipts: { ...this.eventReceipts },
-        lastEvent: this.lastEvent,
-        lastEventAgeMs: this.lastEventAt === undefined ? undefined : Math.round(performance.now() - this.lastEventAt),
-        lastEventValidated: this.lastEventValidated,
-        toolBalance: this.observationsIncomplete || this.protocolError ? null
-          : Math.max(0, this.eventCounts.tool_execution_start - this.eventCounts.tool_execution_end),
-        incomplete: this.observationsIncomplete || this.protocolError !== undefined,
-      },
+      observations: this.observations.snapshot(this.protocolError !== undefined),
       usage: this.usage,
     };
   }
@@ -231,7 +188,7 @@ export class ChildJsonCollector {
     // selected records above 4 KiB rather than growing the capture buffer.
     const bytes = Buffer.byteLength(value);
     if (this.disposition === "observe" && this.lineBytes + bytes > MAX_OBSERVED_RECORD_BYTES) {
-      this.observationsIncomplete = true;
+      this.observations.markIncomplete();
       this.discardLine();
       return;
     }
@@ -246,12 +203,12 @@ export class ChildJsonCollector {
     if (match[1] === "message_end" || match[1] === "compaction_end") {
       this.disposition = "capture";
       this.capturedType = match[1];
-    } else if (OBSERVED_CHILD_EVENTS.includes(match[1] as ObservedChildEvent)) {
+    } else if (isObservedEvent(match[1])) {
       this.disposition = "observe";
-      this.pendingObservedType = match[1] as ObservedChildEvent;
-      this.observeReceipt(this.pendingObservedType);
+      this.pendingObservedType = match[1];
+      this.observations.receive(match[1]);
       if (this.lineBytes > MAX_OBSERVED_RECORD_BYTES) {
-        this.observationsIncomplete = true;
+        this.observations.markIncomplete();
         this.discardLine();
       }
     } else {
@@ -266,37 +223,38 @@ export class ChildJsonCollector {
     try {
       event = JSON.parse(line);
     } catch {
-      if (this.disposition === "observe") this.observationsIncomplete = true;
+      if (this.disposition === "observe") this.observations.markIncomplete();
       else this.fail("Subagent emitted malformed JSON");
       return;
     }
     if (!isRecord(event)) return;
     if (this.pendingObservedType && event.type !== this.pendingObservedType) {
-      this.observationsIncomplete = true;
-      return;
-    }
-    if (OBSERVED_CHILD_EVENTS.includes(event.type as ObservedChildEvent)) {
-      if (!this.pendingObservedType) this.observeReceipt(event.type as ObservedChildEvent);
-      if (Buffer.byteLength(line) <= MAX_OBSERVED_RECORD_BYTES) this.observe(event);
-      else this.observationsIncomplete = true;
-      return;
-    }
-    if (event.type === "compaction_end") {
+      this.observations.markIncomplete();
+    } else if (isObservedEvent(event.type)) {
+      this.processObservedEvent(event.type, event, line);
+    } else if (event.type === "compaction_end") {
       // Summary requests produce no message_end; a failed or cancelled compaction has no result.
       if (isRecord(event.result)) addUsage(this.usage, event.result.usage);
-      return;
+    } else if (event.type === "message_end" && isRecord(event.message)) {
+      if (event.message.role === "toolResult") this.processToolResult(event.message);
+      else if (event.message.role === "assistant") this.processAssistantMessage(event.message);
     }
-    const message = event.message;
-    if (event.type !== "message_end" || !isRecord(message)) return;
-    if (message.role === "toolResult") {
-      addUsage(this.usage, message.usage);
-      if (message.isError === true) {
-        this.toolErrorCount += 1;
-        this.lastToolError = diagnosticToolName(message.toolName);
-      }
-      return;
-    }
-    if (message.role !== "assistant") return;
+  }
+
+  private processObservedEvent(type: ObservedChildEvent, event: Record<string, unknown>, line: string): void {
+    if (!this.pendingObservedType) this.observations.receive(type);
+    if (Buffer.byteLength(line) <= MAX_OBSERVED_RECORD_BYTES) this.observations.validate(type, event);
+    else this.observations.markIncomplete();
+  }
+
+  private processToolResult(message: Record<string, unknown>): void {
+    addUsage(this.usage, message.usage);
+    if (message.isError !== true) return;
+    this.toolErrorCount += 1;
+    this.lastToolError = diagnosticToolName(message.toolName);
+  }
+
+  private processAssistantMessage(message: Record<string, unknown>): void {
     this.assistantMessageCount += 1;
     this.lastAssistantMode = assistantMode(message);
     addUsage(this.usage, message.usage);
@@ -309,30 +267,6 @@ export class ChildJsonCollector {
     // Use the parent's receipt clock, never an untrusted child timestamp or exit time.
     this.finalOutputReceivedAt = eligible ? Date.now() : undefined;
     this.onAssistantMessage?.(this.usage);
-  }
-
-  private observeReceipt(type: ObservedChildEvent): void {
-    // A recognized prefix is evidence of bytes arriving, not of valid JSON or
-    // actual execution. Keep these counts separate from validated events.
-    this.recordEvent(this.eventReceipts, type, false);
-  }
-
-  private observe(event: Record<string, unknown>): void {
-    const type = event.type as ObservedChildEvent;
-    if (!OBSERVED_EVENT_VALIDATORS[type](event)) {
-      this.observationsIncomplete = true;
-      return;
-    }
-    this.recordEvent(this.eventCounts, type, true);
-    if (this.eventCounts.tool_execution_end > this.eventCounts.tool_execution_start) this.observationsIncomplete = true;
-  }
-
-  private recordEvent(counts: Record<ObservedChildEvent, number>, type: ObservedChildEvent, validated: boolean): void {
-    if (counts[type] === MAX_OBSERVATION_COUNT) this.observationsIncomplete = true;
-    else counts[type]++;
-    this.lastEvent = type;
-    this.lastEventAt = performance.now();
-    this.lastEventValidated = validated;
   }
 
   private fail(message: string): void {
