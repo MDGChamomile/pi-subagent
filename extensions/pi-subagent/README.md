@@ -218,7 +218,7 @@ Errors returned to the parent are control-character-sanitized and capped at 4 Ki
 ### Process exits
 
 - `guardReady` tells whether a valid readiness marker was observed, next to the exit code or termination signal (`exitSignal`). An absent marker does not by itself identify the cause.
-- Guard-owned exit codes have fixed parent messages: `initialization` (70), `toolOwnership` (71), `readiness` (72), `modelSelection` (73), and `runtime` (74). A final-answer message failure after readiness is a `runtime` failure.
+- Guard-owned exit codes have fixed parent messages: `initialization` (70), `toolOwnership` (71), `readiness` (72), `modelSelection` (73), and `runtime` (74). A final-answer message failure after readiness is a `runtime` failure, and later provider requests stay blocked.
 - A budget telemetry write failure disables tools, blocks later provider requests, and fails the call, because the parent derives the `tool_budget` status only from that telemetry.
 - A generic nonzero exit with valid readiness but no observed activity adds a hint to check the preset's provider authentication, model access, and `/pi-subagent-settings`. This is troubleshooting guidance, not a diagnosis. It is omitted for signals, guard-owned failures, incomplete observations, or any observed assistant message, tool error, or tracked activity.
 
