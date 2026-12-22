@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
 import { fileURLToPath } from "node:url";
-import { buildChildInvocation, buildChildPrompt } from "./subprocess.ts";
+import { buildChildInvocation, buildChildPrompt } from "./child-invocation.ts";
 import { runtimeFilesIn, type ChildPolicy } from "./shared.ts";
 
 describe("child prompt", () => {
