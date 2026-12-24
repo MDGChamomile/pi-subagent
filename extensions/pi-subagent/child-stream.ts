@@ -105,11 +105,11 @@ export class ChildJsonCollector {
   private protocolError: string | undefined;
   private readonly usage = emptyUsage();
   private readonly onAssistantMessage: ((usage: Usage) => void) | undefined;
-  private readonly onProtocolError: ((message: string) => void) | undefined;
+  private readonly onProtocolError: (() => void) | undefined;
 
   constructor(
     onAssistantMessage?: (usage: Usage) => void,
-    onProtocolError?: (message: string) => void,
+    onProtocolError?: () => void,
   ) {
     this.onAssistantMessage = onAssistantMessage;
     this.onProtocolError = onProtocolError;
@@ -272,7 +272,7 @@ export class ChildJsonCollector {
   private fail(message: string): void {
     if (this.protocolError) return;
     this.protocolError = message;
-    this.onProtocolError?.(message);
+    this.onProtocolError?.();
   }
 
   private discardLine(): void {
