@@ -3,7 +3,7 @@ import { dirname, join, resolve } from "node:path";
 import { ALLOWED_WEB_TOOLS, MIN_WEB_EXTENSION_VERSION } from "./shared.ts";
 import { isWithin } from "./path-policy.ts";
 
-export type ToolSourceDescriptor = {
+type ToolSourceDescriptor = {
   name: string;
   sourceInfo?: { path?: string; baseDir?: string };
 };
