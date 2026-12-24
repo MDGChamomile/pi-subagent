@@ -53,8 +53,7 @@ export class BudgetLedger {
       this.onPersistFailure(error);
       throw error;
     }
-    // Record only successful writes, so the event that changes a reservation or
-    // terminal state always persists it synchronously.
+    // Remember only successful writes, so persist() never skips a snapshot the file lacks.
     this.lastPersisted = snapshot;
   }
 

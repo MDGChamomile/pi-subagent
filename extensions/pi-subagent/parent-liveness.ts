@@ -22,7 +22,7 @@ export function killProcessGroup(pid: number | undefined, signal: NodeJS.Signals
 
 /** Only ESRCH proves that the POSIX process group has disappeared. */
 export function isProcessGroupGone(pid: number | undefined): boolean {
-  // A missing PID retains the full escalation grace period.
+  // A missing PID proves nothing about the group.
   if (!pid) return false;
   try {
     process.kill(-pid, 0);

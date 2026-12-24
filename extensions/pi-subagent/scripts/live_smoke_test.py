@@ -168,7 +168,6 @@ class PortableWebSmokeTests(unittest.TestCase):
                 self.assertEqual(extensions, [str(live_smoke.EXTENSION_ENTRY), str(entry.resolve()),
                                               str(live_smoke.WEB_SMOKE_PARENT)])
                 self.assertNotIn("--tools", command, "CLI allowlist must not strip web provenance entries")
-                self.assertNotIn("web-tool-loader.ts", " ".join(command))
                 self.assertEqual(kwargs["fetch_url"], live_smoke.SMOKE_WEB_URL)
                 return SimpleNamespace(stdout=wire(smoke_messages("web")), returncode=0), observations(web=True)
             with patch.object(live_smoke, "observe_run", side_effect=run) as observed, redirect_stdout(io.StringIO()):

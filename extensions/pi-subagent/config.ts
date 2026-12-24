@@ -7,7 +7,7 @@ import {
 } from "./shared.ts";
 
 export type PresetSelection = { model: string; thinking: Thinking };
-export type PresetSelections = Record<Preset, PresetSelection>;
+type PresetSelections = Record<Preset, PresetSelection>;
 const HELP = "Check presets in pi-subagent.json in the Pi agent directory; configure provider and model together, and a supported thinking level";
 const SELECTION_HELP = `Run /${SETTINGS_COMMAND} to choose an accessible model and a supported thinking level, or check presets in pi-subagent.json in the Pi agent directory`;
 const keysAllowed = (value: Record<string, unknown>, keys: readonly string[]) =>

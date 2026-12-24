@@ -15,16 +15,13 @@ export function diagnosticToolName(value: unknown): string {
   return typeof value === "string" && DIAGNOSTIC_TOOL_NAMES.has(value) ? value : "unknown";
 }
 
-function truncateUtf8WithMarker(
-  text: string,
-  maxBytes: number,
-  markerText: string,
-): { text: string; truncated: boolean } {
+const TRUNCATION_MARKER = Buffer.from("\n\n[Subagent error truncated]", "utf8");
+
+function truncateError(text: string, maxBytes: number): string {
   const source = Buffer.from(text, "utf8");
-  if (source.length <= maxBytes) return { text, truncated: false };
-  const marker = Buffer.from(markerText, "utf8");
-  const budget = Math.max(0, maxBytes - marker.length);
-  return { text: Buffer.concat([utf8Prefix(source, budget), marker]).toString("utf8"), truncated: true };
+  if (source.length <= maxBytes) return text;
+  const budget = Math.max(0, maxBytes - TRUNCATION_MARKER.length);
+  return Buffer.concat([utf8Prefix(source, budget), TRUNCATION_MARKER]).toString("utf8");
 }
 
 function safeDiagnosticText(value: string): string {
@@ -52,11 +49,7 @@ function failureDiagnosticSuffix(diagnostics: SubagentFailureDiagnostics): strin
 
 export function boundedParentError(error: unknown, diagnostics?: SubagentFailureDiagnostics): string {
   const raw = sanitizeDisplayText(errorMessage(error));
-  if (!diagnostics) {
-    return truncateUtf8WithMarker(raw, MAX_PARENT_ERROR_BYTES, "\n\n[Subagent error truncated]").text;
-  }
-  const suffix = failureDiagnosticSuffix(diagnostics);
+  const suffix = diagnostics ? failureDiagnosticSuffix(diagnostics) : "";
   const messageBudget = Math.max(0, MAX_PARENT_ERROR_BYTES - Buffer.byteLength(suffix, "utf8"));
-  const message = truncateUtf8WithMarker(raw, messageBudget, "\n\n[Subagent error truncated]").text;
-  return `${message}${suffix}`;
+  return `${truncateError(raw, messageBudget)}${suffix}`;
 }
