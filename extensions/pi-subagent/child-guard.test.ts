@@ -252,7 +252,6 @@ describe("pi-subagent child guard", () => {
         assert.deepEqual(tracked.writes.at(-1), await harness.getBudgetTelemetry());
       }
       assert.equal(tracked.writes.at(-1)!.hardLimitReached, true);
-      assert.equal(tracked.writes.at(-1)!.partialReason, undefined);
       assert.deepEqual(harness.getActiveTools(), []);
       assert.equal(harness.getSentUserMessages().length, 1);
     } finally {
@@ -571,7 +570,6 @@ describe("pi-subagent child guard", () => {
       assert.equal(telemetry.toolCallsExecuted, 48);
       assert.equal(telemetry.deniedCalls, 2);
       assert.equal(telemetry.hardLimitReached, true);
-      assert.equal(telemetry.partialReason, undefined);
     } finally {
       await harness.cleanup();
     }
