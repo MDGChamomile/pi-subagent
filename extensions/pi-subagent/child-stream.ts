@@ -2,7 +2,10 @@ import { StringDecoder } from "node:string_decoder";
 import type { StopReason, Usage } from "@earendil-works/pi-ai";
 import { ChildObservations, isObservedEvent, MAX_OBSERVED_RECORD_BYTES } from "./child-observations.ts";
 import { diagnosticToolName } from "./diagnostics.ts";
-import { isRecord, MAX_JSON_LINE_BYTES, type ChildFailureObservations, type ObservedChildEvent } from "./shared.ts";
+import {
+  isRecord, MAX_JSON_LINE_BYTES,
+  type ChildFailureObservations, type ObservedChildEvent, type SubagentFailureDiagnostics,
+} from "./shared.ts";
 
 export function emptyUsage(): Usage {
   return {
@@ -44,7 +47,7 @@ function assistantText(message: { content?: unknown }): string {
     .join("\n");
 }
 
-type AssistantMode = "none" | "empty" | "text" | "tool" | "mixed";
+type AssistantMode = NonNullable<SubagentFailureDiagnostics["lastAssistantMode"]>;
 
 function assistantMode(message: { content?: unknown }): AssistantMode {
   if (!Array.isArray(message.content)) return "empty";
